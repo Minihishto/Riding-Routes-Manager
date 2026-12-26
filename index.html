@@ -134,7 +134,12 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 .more{position:relative}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
 .more .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:230px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 28px #0007}
 .more .menu>*{width:100%;justify-content:flex-start}.more .menu>button:last-child{color:var(--red)}
-@media(max-width:600px){.more .menu{right:auto;left:0}}
+.more .menu.left{right:auto;left:0}
+/* the button row: same height everywhere; ⋯ is a small square at the end */
+.route-head .acts-row{gap:8px;align-items:center}.route-head .acts-row>.btn,.route-head .acts-row>button,.route-head .acts-row summary{min-height:42px;height:42px;padding:0 14px;font-size:15px}
+.route-head .acts-row .dots{margin-left:auto}.route-head .acts-row .dots summary{width:42px;padding:0;font-size:22px;line-height:1}
+.route-head .more .menu .btn,.route-head .more .menu button{min-height:42px;font-size:15px;padding:8px 12px}
+@media(max-width:600px){.acts-row .dots .menu{right:0;left:auto}}
 .sep{border:0;border-top:4px solid var(--sign);margin:20px 0 14px}
 .dir{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.dir select{width:auto;min-height:44px;padding:8px 12px;font-size:16px;font-weight:700}
 #rpdir{border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap}#rpdir legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}#rpdir label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
@@ -420,12 +425,14 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,GL=links({...cur
     k&&!rt.cont?el('div',{className:'fields'},
       el('label',{},'Date',el('input',{type:'date',value:rt.date||'',onchange:e=>{rt.date=e.target.value;save()}})),
       el('label',{},'Leave at',el('input',{type:'time',value:rt.t0||'08:00',onchange:e=>change(()=>rt.t0=e.target.value||'08:00')}))):null,
-    /* Main buttons: Open in Google Maps (one per part), Continue from my position, More */
+    /* One row: [▶ Open in Google Maps (▾ parts)]  [📍 From here]  [⋯ more] */
     el('div',{className:'row acts-row'},
-      ...(GL.length?GL.map((l,i)=>el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',
-        textContent:GL.length>1?'Open part '+(i+1)+' (stops '+(cur.stops.indexOf(l.first)+1)+'–'+(cur.stops.indexOf(l.last)+1)+')':'Open in Google Maps'})):[]),
-      btn('📍 Continue from my position',()=>continueRoute(rt),{className:'go',disabled:!S.some(has)||contRes?.rt===rt.id&&contRes.state==='wait'}),
-      el('details',{className:'more'},el('summary',{className:'btn',textContent:'More ▾'}),el('div',{className:'menu'},
+      GL.length===1?el('a',{className:'btn go',href:GL[0].u,target:'_blank',rel:'noopener',textContent:'▶ Open in Google Maps'})
+      :GL.length>1?el('details',{className:'more gm'},el('summary',{className:'btn go',textContent:'▶ Open in Google Maps ▾'}),el('div',{className:'menu left'},
+        ...GL.map((l,i)=>el('a',{className:'btn',href:l.u,target:'_blank',rel:'noopener',textContent:'Part '+(i+1)+' · stops '+(cur.stops.indexOf(l.first)+1)+'–'+(cur.stops.indexOf(l.last)+1)+' ('+l.n+' points)'}))))
+      :el('span',{className:'small',textContent:'Add at least two stops to open in Google Maps.'}),
+      btn('📍 From here',()=>continueRoute(rt),{title:'Continue from my position: open the stops still ahead of you',disabled:!S.some(has)||contRes?.rt===rt.id&&contRes.state==='wait'}),
+      el('details',{className:'more dots'},el('summary',{className:'btn',title:'More','aria-label':'More for this route',textContent:'⋯'}),el('div',{className:'menu'},
         btn('Reverse',()=>change(()=>setRoute(cur,rt,S.slice().reverse())),{disabled:S.length<2}),
         btn('Shortest order',()=>{change(()=>setRoute(cur,rt,shortest(S)));say('Shortest straight-line order for this route, with its first and last stops kept. Mountain roads may change this.')},{disabled:S.length<4||!S.every(has)}),
         ...GL.map((l,i)=>{const c=btn(GL.length>1?'Copy link · part '+(i+1):'Copy link',async()=>{try{await navigator.clipboard.writeText(l.u);c.textContent='Copied'}catch{prompt('Copy this link:',l.u)}});return c}),
