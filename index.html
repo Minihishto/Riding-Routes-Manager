@@ -744,9 +744,9 @@ const shortHelp=(href,why)=>[el('strong',{textContent:(why?'The short link could
   el('li',{textContent:'Copy the whole address from the address bar. It starts with https://www.google.com/maps/dir/'}),
   el('li',{textContent:'Paste it in the box and press the button again.'}))];
 const savedShort=href=>rides.find(r=>(r.routes||[]).some(rt=>rt.source===href));
-/* A new ride with one route. It starts as a draft: nothing is saved until you press Save ride. */
+/* A new ride with one route. It is saved as soon as the stops are shown. */
 function rideFrom(p,source){const rt=newRoute({source});p.stops.forEach(s=>s.rt=rt.id);
-  return blank({v:2,stops:p.stops,routes:[rt],here:p.here,hwy:/highways/.test(p.avoid),toll:/tolls/.test(p.avoid),source,draft:true,
+  return blank({v:2,stops:p.stops,routes:[rt],here:p.here,hwy:/highways/.test(p.avoid),toll:/tolls/.test(p.avoid),source,
     name:(p.here||xy(p.stops[0].name)?'Ride to ':short(p.stops[0].name)+' to ')+short(p.stops.at(-1).name)})}
 const pointsNote=p=>{const v=p.stops.filter(s=>s.kind==='Route point').length;return (v?v+' dragged route points were kept as stops, so the new link follows the same roads. ':'')+(p.dropped?p.dropped+(p.dropped===1?' point had':' points had')+' no name and no map position in the link, so '+(p.dropped===1?'it was':'they were')+' left out.':'')};
 
@@ -759,7 +759,7 @@ $('load').onsubmit=async e=>{e.preventDefault();if(!ready)return;const t=$('link
   if(!L.raw){nm(...shortHelp(L.short,L.err));return}
   const p=parse(L.raw);if(!p){nm('No stops found in that. Paste a Google Maps directions link.');return}
   msg();const r=rideFrom(p,L.short||L.raw),nn=$('nname').value.trim();if(nn)r.name=nn;r.date=$('ndate').value;r.riders=$('nriders').value.trim().slice(0,300);
-  for(const k of ['link','nname','ndate','nriders'])$(k).value='';open(r);say(pointsNote(p)||'Stops loaded.')};
+  for(const k of ['link','nname','ndate','nriders'])$(k).value='';rides.unshift(r);save(r);open(r);  /* saved straight away */say(pointsNote(p)||'Stops loaded.')};
 $('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const out=$('routemsg');
   const dir=document.querySelector('input[name=rpdir]:checked')?.value;if(!dir){out.textContent='Please choose Departure or Return.';document.querySelector('input[name=rpdir]').focus();return}
   const t=$('newroute').value;if(!t.trim()){out.textContent='Please paste a Google Maps route link.';$('newroute').focus();return}
@@ -773,8 +773,8 @@ $('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const out=$('
   try{location.hash='trip'}catch{}};  /* back to the ride, on the new route's tab */
 $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop'],['Lake Okutama, Tokyo',35.79,139.05,'View'],['Michi-no-Eki Tabayama, Yamanashi',35.789,138.922,'Food'],['Yanagisawa Pass, Yamanashi',35.743,138.83,'View'],['Koshu Station, Yamanashi',35.7043,138.7352,'Stop']];
   const go=newRoute(),back=newRoute({cont:false,t0:'15:00',dir:'back'});
-  const r=blank({v:2,name:'Okutama to Koshu',sample:true,draft:true,routes:[go,back],stops:[...S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0,rt:go.id})),
-    ...[S[4],S[0]].map(([n,lat,lng,kind])=>mk(n,{lat,lng,src:'approx',kind,rt:back.id}))]});open(r)};
+  const r=blank({v:2,name:'Okutama to Koshu',sample:true,routes:[go,back],stops:[...S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0,rt:go.id})),
+    ...[S[4],S[0]].map(([n,lat,lng,kind])=>mk(n,{lat,lng,src:'approx',kind,rt:back.id}))]});rides.unshift(r);save(r);open(r)};
 /* Paste boxes open only when needed */
 $('newride').onclick=$('newride2').onclick=()=>{msg();$('newmsg').replaceChildren();try{location.hash='new'}catch{}};
 $('cancelnew').onclick=()=>{for(const k of ['link','nname','ndate','nriders'])$(k).value='';$('newmsg').replaceChildren();try{location.hash='trips'}catch{}};
