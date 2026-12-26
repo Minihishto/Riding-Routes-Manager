@@ -192,12 +192,6 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <button type="button" class="go" id="addr" style="margin-top:16px">+ Add route</button>
 </div>
 <div id="side">
-<section><h2>Google Maps link settings</h2><div id="legs"></div>
-<label class="check"><input type="checkbox" id="here"> Start the first route from where I am</label>
-<label class="check"><input type="checkbox" id="exact"> Use exact map positions, not names</label>
-<label class="check"><input type="checkbox" id="hwy"> Avoid highways</label>
-<label class="check"><input type="checkbox" id="toll"> Avoid tolls</label>
-<label>Where you open the link<select id="cap"><option value="9">Google Maps app or computer (9 stops between)</option><option value="3">Phone browser (3 stops between)</option></select></label></section>
 <section><h2>Time and fuel</h2><div class="fields"><label>Leave at (first route)<input type="time" id="t0"></label><label>Average km/h<input type="number" id="kmh" min="10" max="120"></label><label>Tank range, km<input type="number" id="tank" min="30" max="900"></label></div>
 <p class="small" style="margin-top:8px">Distances are estimates: straight line plus 35% for bends. Fuel assumes you leave with a full tank and refill at stops marked Fuel.</p></section>
 </div>
@@ -310,13 +304,12 @@ function plan(r){const R=new Map(r.routes.map((x,i)=>[x.id,{x,i}])),mins=v=>{con
     const eta=known?t:null,since=fuel;t+=+s.stay||0;if(s.kind==='Fuel')fuel=0;return {d,eta,low,since,fresh,first}}),tot,known}}
 function links(r){
   /* a stop is sent to Google by name, or by exact position (exact setting, route points, or a name Google cannot use) */
-  const val=s=>has(s)&&(s.src==='link'&&(r.exact||s.kind==='Route point')||!usable(unq(s.name)))?s.lat.toFixed(6)+','+s.lng.toFixed(6):unq(s.name);
+  const val=s=>has(s)&&(s.src==='link'&&s.kind==='Route point'||!usable(unq(s.name)))?s.lat.toFixed(6)+','+s.lng.toFixed(6):unq(s.name);
   const make=(a,here)=>{const p=['api=1'],e=encodeURIComponent;if(!here)p.push('origin='+e(val(a[0])));
     p.push('destination='+e(val(a.at(-1))));const w=here?a.slice(0,-1):a.slice(1,-1);
     if(w.length)p.push('waypoints='+w.map(s=>e(val(s))).join('%7C'));p.push('travelmode=driving');
-    const av=[r.hwy&&'highways',r.toll&&'tolls'].filter(Boolean);if(av.length)p.push('avoid='+av.join('%2C'));
     return 'https://www.google.com/maps/dir/?'+p.join('&')};
-  const out=[],S=r.stops.filter(s=>usable(val(s))),cap=+r.cap||9;let i=0;  /* a stop with no usable name and no position is left out */
+  const out=[],S=r.stops.filter(s=>usable(val(s))),cap=9;let i=0;  /* a stop with no usable name and no position is left out */
   if(S.length<(r.here?1:2))return out;
   for(;;){const here=r.here&&!out.length;let end=Math.min(S.length,i+cap+(here?1:2)),u;
     while((u=make(S.slice(i,end),here)).length>2048&&end-i>(here?1:2))end--;
@@ -406,9 +399,8 @@ function draw(){
   needArea(cur);
   $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete ride';
   if(document.activeElement!==$('name'))$('name').value=cur.name;
-  for(const k of ['t0','kmh','tank','cap','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
+  for(const k of ['t0','kmh','tank','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren();
-  for(const k of ['here','exact','hwy','toll'])$(k).checked=!!cur[k];
   if(document.activeElement!==$('wxdate'))$('wxdate').value=wxPick||(isDay(cur.date)?cur.date:'');
   /* Weather route drop-down: All routes, or one route */
   if(!cur.routes.some(rt=>rt.id===wxRoute))wxRoute='';
@@ -423,7 +415,7 @@ function draw(){
   side(P)}
 const isGoogle=u=>/^https:\/\/([\w-]+\.)*(google\.[a-z.]+|goo\.gl)\//.test(u||'');
 /* The header above each route's stops */
-function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,GL=links({...cur,stops:S,here:k===0&&cur.here}),idx=cur.stops.map((s,i)=>s.rt===rt.id?i:-1).filter(i=>i>=0);
+function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,GL=links({...cur,stops:S,here:false}),idx=cur.stops.map((s,i)=>s.rt===rt.id?i:-1).filter(i=>i>=0);
   const km=idx.reduce((a,i)=>a+(P.rows[i].fresh||P.rows[i].first?0:P.rows[i].d||0),0);
   const btn=(t,f,o={})=>el('button',{type:'button',textContent:t,onclick:f,...o});
   const name=el('input',{className:'rname',value:rt.name,placeholder:autoName(S),'aria-label':'Route '+(k+1)+' name',maxLength:120,oninput:e=>{rt.name=e.target.value.trim();save()},onchange:()=>side()});
@@ -465,8 +457,6 @@ function side(P=plan(cur)){
   $('sum').textContent=(nr>1?nr+' routes, ':'')+n+(n===1?' stop':' stops')+(P.known&&n>1?', about '+Math.round(P.tot)+' km, arriving about '+clock(P.rows.at(-1).eta):'')+(cur.sample?'. Sample ride, positions approximate':'')+'.'
     +(areasOf(cur).length?'\nCities: '+areasOf(cur).join(', '):'')
     +(prefsOf(cur).length?'\nPrefectures: '+prefsOf(cur).join(', '):'');
-  /* The Open in Google Maps buttons are in each route header; this panel keeps only the link settings */
-  $('legs').replaceChildren(el('p',{className:'small',textContent:nr?'Open each route with Open in Google Maps in its header. These settings apply to all routes.':'Add a route to get Google Maps links.'}));
   /* Route tabs: All routes, Route 1, Route 2... A tab shows only that route on the map and in the list. */
   const tb=(id,lab,k,title)=>{const b=el('button',{type:'button',role:'tab','aria-selected':String(tab===id),title,onclick:()=>{tab=id;draw()}},k==null?null:el('i'),lab);if(k!=null)b.style.setProperty('--rc',rcol(k));return b};
   $('legend').replaceChildren(...(nr?[tb('','All routes',null,'Show the whole ride'),...cur.routes.map((rt,k)=>tb(rt.id,'Route '+(k+1)+' '+arrow(rt),k,DIR[rt.dir]+': '+rname(cur,rt)))]:[]),
@@ -783,8 +773,7 @@ $('date').onchange=e=>{cur.date=e.target.value;save();draw()};
 $('riders').oninput=e=>{cur.riders=e.target.value.slice(0,300);save()};
 $('undo').onclick=()=>{if(!undo.length)return;const u=JSON.parse(undo.pop());cur.stops=u.stops;cur.routes=u.routes;norm(cur);$('undo').hidden=!undo.length;save();draw()};
 $('add').onsubmit=e=>{e.preventDefault();const v=$('newstop').value.trim();if(!v)return;const p=/^https?:/.test(v)?parse(v):null;if(/^https?:/.test(v)&&!p){say('Paste a long Google Maps link, or type the name.');return}if(!cur.routes.length)cur.routes.push(newRoute());const rt=cur.routes.at(-1),add=p?p.stops:[mk(v)];add.forEach(s=>s.rt=rt.id);change(()=>{cur.stops.push(...add);norm(cur)});$('newstop').value='';google_(cur)};
-for(const k of ['here','exact','hwy','toll'])$(k).onchange=e=>{cur[k]=e.target.checked;save();side()};
-for(const k of ['t0','kmh','tank','cap'])$(k).onchange=e=>{cur[k]=k==='t0'?e.target.value||'08:00':Math.max(1,+e.target.value||0);save();draw()};
+for(const k of ['t0','kmh','tank'])$(k).onchange=e=>{cur[k]=k==='t0'?e.target.value||'08:00':Math.max(1,+e.target.value||0);save();draw()};
 const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 
 /* start */
