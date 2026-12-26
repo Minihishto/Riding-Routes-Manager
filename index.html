@@ -29,25 +29,19 @@ button:disabled{opacity:.45;cursor:default}
 <style>
 header{background:var(--sign);color:#fff;padding-block:24px}
 header h1{font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:800}
-header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}#gset summary::before{content:'▸';margin-right:8px}#gset[open] summary::before{content:'▾'}#gset p{font-size:15px;max-width:70ch}#gkey{flex:1 1 240px;background:#fff;color:#0d1c38;border:0}#gset button{color:#0d1c38;background:#fff}header #link{flex:1 1 260px;background:#fff;color:#0d1c38;border:0}
+header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-bottom:40px}#gset{max-width:520px}#gset summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;color:var(--link)}#gset summary::before{content:'⚙';margin-right:8px}#gset[open]{background:var(--panel);border-radius:12px;padding:6px 14px 14px}#gset p{font-size:15px;max-width:70ch;margin-top:6px}header #link{flex:1 1 260px;background:#fff;color:#0d1c38;border:0}
 #msg{margin-top:12px;padding:12px 14px;border-radius:8px;background:#fff;color:#0d1c38}
 #msg a{color:#1450a8;overflow-wrap:anywhere}#msg ol,#newmsg ol,#routemsg ol{margin:6px 0 0;padding-left:20px}
 </style>
 <header><div class="wrap">
 <h1>Riding Routes Manager</h1>
 <div id="msg" role="status" hidden></div>
-<details id="gset"><summary>Settings</summary>
-<p id="keep">Your rides are saved in your private Firebase database, so they appear on every device where you sign in.</p>
-<div class="row" style="margin-top:8px"><span id="who"></span><button type="button" id="out" hidden>Sign out</button></div>
-<p>Google photos and live stars will come later.</p>
-<p id="use" style="margin-top:10px" hidden></p>
-</details>
 </div></header>
 
 <style>
 #shelf{border-bottom:1px solid var(--line);padding-block:10px}#shelf .wrap{display:flex;gap:8px;justify-content:space-between}
 #sync{padding-top:10px}#sync:empty{display:none}
-#trips{padding-block:20px 60px}#trips h2{font-size:26px;margin-bottom:12px}
+#trips{padding-block:20px 16px}#trips h2{font-size:26px;margin-bottom:12px}
 #trips table{width:100%;border-collapse:collapse}#trips th{text-align:left;font-size:14px;color:var(--soft);padding:8px;border-bottom:3px solid var(--sign)}
 #trips td{padding:8px;border-bottom:1px solid var(--line);overflow-wrap:break-word}#trips td.num,#trips th.num{text-align:right}
 #trips tbody tr{cursor:pointer}#trips tbody tr:hover{background:var(--panel)}
@@ -80,6 +74,12 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <p>Start a new ride from a Google Maps route link. Your stops appear as cards you can drag into a new order, then you get a new Google Maps link.</p>
 <div class="row"><button class="go" id="newride2">+ New ride</button><button id="sample">Try a sample ride</button></div>
 </main>
+<div id="acct" class="wrap" hidden><details id="gset"><summary>Settings</summary>
+<p id="keep">Your rides are saved in your private Firebase database, so they appear on every device where you sign in.</p>
+<div class="row" style="margin-top:8px"><span id="who"></span><button type="button" id="out" hidden>Sign out</button></div>
+<p>Google photos and live stars will come later.</p>
+<p id="use" style="margin-top:10px" hidden></p>
+</details></div>
 
 <style>
 #ride{padding-block:20px 70px;display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}
@@ -397,7 +397,7 @@ function draw(){
   $('shelf').hidden=$('ride').hidden=!cur||addRoute||copyRide;$('routepage').hidden=!cur||!addRoute;$('copypage').hidden=!cur||!copyRide;
   if(cur&&copyRide){$('cptext').textContent='Makes a new ride with the same routes and stops as "'+cur.name+'". The original is not changed.';return}$('newpage').hidden=!ready||!!cur||!newRide;
   if(cur&&addRoute){$('rptitle').textContent='Add a route to '+cur.name;return}
-  $('trips').hidden=!!cur||!ready||newRide||!rides.length;$('empty').hidden=!!cur||!ready||newRide||!!rides.length;
+  $('trips').hidden=!!cur||!ready||newRide||!rides.length;$('acct').hidden=!!cur||!ready||newRide;$('empty').hidden=!!cur||!ready||newRide||!!rides.length;
   if(!cur){table();return}
   needArea(cur);
   $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete';
