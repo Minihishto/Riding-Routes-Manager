@@ -431,7 +431,7 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,GL=links({...cur
       :GL.length>1?el('details',{className:'more gm'},el('summary',{className:'btn go',textContent:'▶ Open in Google Maps ▾'}),el('div',{className:'menu left'},
         ...GL.map((l,i)=>el('a',{className:'btn',href:l.u,target:'_blank',rel:'noopener',textContent:'Part '+(i+1)+' · stops '+(cur.stops.indexOf(l.first)+1)+'–'+(cur.stops.indexOf(l.last)+1)+' ('+l.n+' points)'}))))
       :el('span',{className:'small',textContent:'Add at least two stops to open in Google Maps.'}),
-      btn('📍 From here',()=>continueRoute(rt),{title:'Continue from my position: open the stops still ahead of you',disabled:!S.some(has)||contRes?.rt===rt.id&&contRes.state==='wait'}),
+      btn('📍 Ride from here',()=>continueRoute(rt),{title:'Continue from my position: open the stops still ahead of you',disabled:!S.some(has)||contRes?.rt===rt.id&&contRes.state==='wait'}),
       el('details',{className:'more dots'},el('summary',{className:'btn',title:'More','aria-label':'More for this route',textContent:'⋯'}),el('div',{className:'menu'},
         btn('Reverse',()=>change(()=>setRoute(cur,rt,S.slice().reverse())),{disabled:S.length<2}),
         btn('Shortest order',()=>{change(()=>setRoute(cur,rt,shortest(S)));say('Shortest straight-line order for this route, with its first and last stops kept. Mountain roads may change this.')},{disabled:S.length<4||!S.every(has)}),
