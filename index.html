@@ -213,7 +213,6 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
 <form class="row" id="add" style="margin-top:16px"><input id="newstop" style="flex:1 1 200px" aria-label="New stop" placeholder="Add a stop to the last route: name, address or lat, long"><button>Add stop</button></form>
-<button type="button" class="go" id="addr" style="margin-top:16px">+ Add route</button>
 <section id="rnotes"><h2 class="secth">Riding notes</h2><textarea id="rnotetext" rows="6" maxlength="5000" placeholder="Meeting point, fuel plan, things to bring, anything for this ride" aria-label="Riding notes"></textarea></section>
 </div>
 </main>
@@ -787,7 +786,6 @@ $('copyform').onsubmit=e=>{e.preventDefault();if(!cur)return;const c=clean(cur),
   c.id=uid();c.routes.forEach(rt=>{const n=uid();ids[rt.id]=n;rt.id=n});c.stops.forEach(s=>{s.id=uid();s.rt=ids[s.rt]||s.rt});
   c.name=$('cpname').value.trim().slice(0,200)||cur.name;c.date=$('cpdate').value;c.riders=$('cpriders').value.trim().slice(0,300);delete c.updatedAt;delete c.sample;
   const r=fix(c);rides.unshift(r);save(r);copyRide=false;open(r);msg('Copy created. You are now on the new ride.')};
-$('addr').onclick=()=>{try{location.hash='route'}catch{}};
 $('cancelroute').onclick=()=>{try{location.hash='trip'}catch{}};
 $('keepit').onclick=()=>{if(!cur?.draft)return;delete cur.draft;rides.unshift(cur);save(cur);msg();draw()};
 /* Confirmation popup: resolves true only if the red button is pressed. Esc or Cancel = false. */
