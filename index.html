@@ -128,8 +128,6 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <ol id="stops"></ol>
 <form class="row" id="add" style="margin-top:16px"><input id="newstop" style="flex:1 1 200px" aria-label="New stop" placeholder="Add a stop to the last route: name, address or lat, long"><button>Add stop</button></form>
 <button type="button" class="go" id="addr" style="margin-top:16px">+ Add route</button>
-<form class="row" id="addroute" style="margin-top:16px" hidden><input id="newroute" style="flex:1 1 200px" aria-label="New route link" placeholder="Paste a Google Maps link for the new route" autocomplete="off"><button class="go">Add route</button><button type="button" id="cancelroute">Cancel</button></form>
-<div id="routemsg" class="small" style="margin-top:8px" role="status"></div>
 </div>
 <div id="side">
 <section><h2>Your new Google Maps link</h2><div id="legs"></div>
@@ -143,13 +141,22 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 </div>
 </main>
 
+<main id="routepage" class="wrap" hidden style="padding-block:24px 60px">
+<h2 id="rptitle" style="font-size:26px;overflow-wrap:anywhere">Add a route</h2>
+<p style="margin:8px 0 16px;max-width:60ch">Paste a Google Maps route link. Short links work too. The route is added at the end of the ride.</p>
+<form id="addroute"><div class="fields" style="max-width:760px"><label class="wide">Route name<input id="rpname" maxlength="120" placeholder="Leave empty to name it from the first and last stop" autocomplete="off"></label>
+<label class="wide">Google Maps route link<input id="newroute" placeholder="Paste a Google Maps route link" autocomplete="off"></label></div>
+<div class="row" style="margin-top:14px"><button class="go">Add route</button><button type="button" id="cancelroute">Cancel</button></div></form>
+<div id="routemsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere" role="status"></div>
+</main>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 (()=>{ /* private box: keeps names like "open" from replacing the browser's own */
 const $=i=>document.getElementById(i),KINDS=['Stop','Fuel','Food','Coffee','View','Onsen','Shrine or temple','Hotel','Route point'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a.includes('-')?e.setAttribute(a,p[a]):e[a]=p[a];e.append(...k.filter(x=>x!=null));return e};
-let rides=[],cur=null,undo=[],openDetails=new Set(),newRide=false,tab='';  /* tab: the route shown, '' = all */
+let rides=[],cur=null,undo=[],openDetails=new Set(),newRide=false,addRoute=false,tab='';  /* tab: the route shown, '' = all */
 
 /* reading links */
 const dec=s=>{s=s.replace(/\+/g,' ');try{return decodeURIComponent(s)}catch{return s}};
@@ -263,12 +270,14 @@ const snap=()=>{undo.push(JSON.stringify({stops:cur.stops,routes:cur.routes}));i
 const change=f=>{snap();f();save();draw()};
 const say=t=>{$('note').textContent=t};
 function msg(...n){$('msg').replaceChildren(...n);$('msg').hidden=!n.length}
-function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;routeForm(false);if(moved)tab='';undo=[];$('undo').disabled=true;say('');keep();sync(r?.draft?DRAFT:'');
+function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;if(moved)tab='';undo=[];$('undo').disabled=true;say('');keep();sync(r?.draft?DRAFT:'');
   try{if(!!r!==(location.hash==='#trip'))location.hash=r?'trip':'trips'}catch{}
   draw();if(moved)scrollTo(0,0);google_(r)}
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
 /* The address ends with #trips (list), #new (New ride page) or #trip (a ride), so the phone's Back button works */
 addEventListener('hashchange',()=>{if(!ready)return;const h=location.hash;
+  if(h==='#route'){if(cur&&!addRoute){addRoute=true;$('routemsg').replaceChildren();draw();scrollTo(0,0);$('rpname').focus()}return}  /* the Add route page */
+  if(addRoute){addRoute=false;for(const k of ['rpname','newroute'])$(k).value='';draw();scrollTo(0,0)}
   if(h==='#trip'){if(!cur){const r=last();if(r)open(r)}return}
   if(cur){if(cur.draft){try{location.hash='trip'}catch{}msg('This ride is not saved yet. Press Save ride, or Discard.');return}msg();open(null)}
   const n=h==='#new';if(n!==newRide){newRide=n;draw();scrollTo(0,0);if(n)$('nname').focus()}});
@@ -291,7 +300,8 @@ function table(){order();const ok=filters(),shown=rides.filter(ok);
 function draw(){
   cur?.stops.forEach(s=>hold(s,G.get(s.id)));
   /* pages: a ride, the New ride page, the rides list, or the welcome page when there are no rides */
-  $('shelf').hidden=$('ride').hidden=!cur;$('newpage').hidden=!ready||!!cur||!newRide;
+  $('shelf').hidden=$('ride').hidden=!cur||addRoute;$('routepage').hidden=!cur||!addRoute;$('newpage').hidden=!ready||!!cur||!newRide;
+  if(cur&&addRoute){$('rptitle').textContent='Add a route to '+cur.name;return}
   $('trips').hidden=!!cur||!ready||newRide||!rides.length;$('empty').hidden=!!cur||!ready||newRide||!!rides.length;
   if(!cur){table();return}
   needArea(cur);
@@ -482,10 +492,10 @@ $('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const t=$('ne
   const L=await longLink(t);btn.disabled=false;out.replaceChildren();if(!L)return;
   if(!L.raw){out.replaceChildren(...shortHelp(L.short,L.err));return}
   const p=parse(L.raw);if(!p){out.textContent='No stops found in that. Paste a Google Maps directions link.';return}
-  const rt=newRoute({source:L.short||L.raw});p.stops.forEach(s=>s.rt=rt.id);
-  change(()=>{cur.routes.push(rt);cur.stops.push(...p.stops);norm(cur)});$('newroute').value='';routeForm(false);
-  say('Route '+cur.routes.length+' added. '+pointsNote(p));google_(cur);
-  $('stops').querySelector('[data-rt="'+rt.id+'"]')?.scrollIntoView({behavior:'smooth',block:'start'})};
+  const rt=newRoute({source:L.short||L.raw,name:$('rpname').value.trim().slice(0,120)});p.stops.forEach(s=>s.rt=rt.id);
+  change(()=>{cur.routes.push(rt);cur.stops.push(...p.stops);norm(cur)});
+  tab=cur.routes.length>1?rt.id:'';say('Route '+cur.routes.length+' added. '+pointsNote(p));google_(cur);
+  try{location.hash='trip'}catch{}};  /* back to the ride, on the new route's tab */
 $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop'],['Lake Okutama, Tokyo',35.79,139.05,'View'],['Michi-no-Eki Tabayama, Yamanashi',35.789,138.922,'Food'],['Yanagisawa Pass, Yamanashi',35.743,138.83,'View'],['Koshu Station, Yamanashi',35.7043,138.7352,'Stop']];
   const go=newRoute(),back=newRoute({cont:false,t0:'15:00'});
   const r=blank({name:'Okutama to Koshu',sample:true,draft:true,routes:[go,back],stops:[...S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0,rt:go.id})),
@@ -493,9 +503,8 @@ $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop']
 /* Paste boxes open only when needed */
 $('newride').onclick=$('newride2').onclick=()=>{msg();$('newmsg').replaceChildren();try{location.hash='new'}catch{}};
 $('cancelnew').onclick=()=>{for(const k of ['link','nname','ndate','nriders'])$(k).value='';$('newmsg').replaceChildren();try{location.hash='trips'}catch{}};
-function routeForm(show){$('addroute').hidden=!show;$('addr').hidden=show;if(!show){$('newroute').value='';$('routemsg').replaceChildren()}else $('newroute').focus()}
-$('addr').onclick=()=>routeForm(true);
-$('cancelroute').onclick=()=>routeForm(false);
+$('addr').onclick=()=>{try{location.hash='route'}catch{}};
+$('cancelroute').onclick=()=>{try{location.hash='trip'}catch{}};
 $('keepit').onclick=()=>{if(!cur?.draft)return;delete cur.draft;rides.unshift(cur);save(cur);msg();draw()};
 /* Leaving or discarding a draft needs a second tap, so it is never lost by mistake */
 const twice=(b,id,ask,lab)=>{if(b.dataset.ok===id)return true;b.dataset.ok=id;b.textContent=ask;setTimeout(()=>{delete b.dataset.ok;b.textContent=lab()},3000);return false};
@@ -516,7 +525,7 @@ const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 /* Called by the Firebase script after you sign in */
 self.rtmStart=async(store,u)=>{Store=store;
   try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$('wait').hidden=true;
-    showUse();open(location.hash==='#trip'?last():null);if(location.hash==='#new'){newRide=true;draw()}Store.watch(list=>pull(list));
+    showUse();open(/^#(trip|route)$/.test(location.hash)?last():null);if(location.hash==='#new'){newRide=true;draw()}Store.watch(list=>pull(list));
     rides.forEach(needArea)}  /* older trips get their towns in the background, for the filters */
   catch(e){Store=null;$('wait').hidden=true;$('signin').hidden=false;
     /* Any account other than the owner's: the database refuses it, so say so and sign it out */
