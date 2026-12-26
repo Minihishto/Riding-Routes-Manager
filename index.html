@@ -92,14 +92,13 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 .stop.drag{position:relative;z-index:5;box-shadow:0 10px 26px #0006;opacity:.96}
 .grip{touch-action:none;cursor:grab;width:44px;height:52px;background:var(--sign);color:#fff;border:0;padding:0;flex-direction:column;gap:0;font-size:20px;font-weight:800;line-height:1.1}
 .grip svg{display:block}
-/* left column: number, ⚙, and (when ⚙ is open) ↑ ↓ 📝 ✕ */
-.ctl{grid-row:1/span 2;display:flex;flex-direction:column;gap:6px}.ctl button:not(.grip){width:44px;height:40px;min-height:40px;padding:0;font-size:18px}
-.ctl button:not(.grip):not(.gear){display:none}.ctl.open button:not(.grip):not(.gear){display:inline-flex}
-.ctl.open .gear{background:var(--sign);border-color:var(--sign);color:#fff}.ctl .rm{color:var(--red)}.ctl .note.on{outline:3px solid var(--sun)}
+/* left column: number and ⚙; ⚙ opens a row of ↑ ↓ 📝 ✕ across the bottom of the card */
+.ctl{grid-row:1/span 2;display:flex;flex-direction:column;gap:6px}.ctl .gear{width:44px;height:40px;min-height:40px;padding:0;font-size:18px}
+.stop.open .gear{background:var(--sign);border-color:var(--sign);color:#fff}
+.acts{display:none;grid-column:1/-1;gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}.stop.open .acts{display:flex}
+.acts button{width:48px;height:40px;min-height:40px;padding:0;font-size:18px}.acts .rm{color:var(--red);margin-left:auto}.acts .note.on{outline:3px solid var(--sun)}
 .rename{font-size:18px;font-weight:700}.notes{display:block;font-size:14px;font-weight:600}.notes textarea{margin-top:4px}
 .foot{display:flex;gap:8px;align-items:flex-start}.foot details{flex:1;min-width:0}
-.acts{display:flex;gap:6px;flex:none}.acts button{width:40px;height:40px;min-height:40px;padding:0;font-size:18px}.acts .rm{color:var(--red)}
-.acts button:not(.gear){display:none}.acts.open button:not(.gear){display:inline-flex}.acts.open .gear{background:var(--sign);border-color:var(--sign);color:#fff}
 .pen{border:0;background:none;min-height:32px;padding:2px 6px;font-size:17px;color:var(--soft);vertical-align:baseline}
 .stop h3{font-size:18px;line-height:1.3;overflow-wrap:anywhere}.stop h3 a{display:inline-block;padding-block:4px}
 .info{display:flex;gap:12px;align-items:flex-start}.info .txt{flex:1;min-width:0}.info .txt>p{margin-top:2px}
@@ -458,19 +457,20 @@ function card(s,i,p){
   const notes=openNotes.has(s.id)
     ?el('label',{className:'notes'},'Notes',el('textarea',{rows:3,value:s.note||'',id:'o-'+s.id,placeholder:'Your notes for this stop',oninput:e=>set('note',e.target.value)}))
     :s.note?el('p',{className:'small',textContent:'Note: '+s.note}):null;
-  /* Left column: number (drag), ⚙, and when ⚙ is open: ↑ ↓ 📝 ✕ */
-  const ctl=el('div',{className:'ctl'+(openActs.has(s.id)?' open':'')},grip,
+  /* Left column: number (drag) and ⚙. ⚙ shows a row of ↑ ↓ 📝 ✕ across the bottom of the card. */
+  const ctl=el('div',{className:'ctl'},grip,
     el('button',{type:'button',className:'gear',textContent:'⚙',title:'Move, notes or remove','aria-label':'More for stop '+(i+1),'aria-expanded':String(openActs.has(s.id)),
-      onclick:e=>{openActs[openActs.has(s.id)?'delete':'add'](s.id);const c=e.currentTarget.parentElement;c.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',String(c.classList.contains('open')))}}),
+      onclick:e=>{openActs[openActs.has(s.id)?'delete':'add'](s.id);const c=e.currentTarget.closest('.stop');c.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',String(c.classList.contains('open')))}}));
+  const acts=el('div',{className:'acts'},
     up('↑',-1,'Move stop '+(i+1)+' up'),up('↓',1,'Move stop '+(i+1)+' down'),
     el('button',{type:'button',className:'note'+(openNotes.has(s.id)?' on':''),textContent:'📝',title:'Notes','aria-label':'Notes for stop '+(i+1),
       onclick:()=>{const o=!openNotes.has(s.id);openNotes[o?'add':'delete'](s.id);draw();if(o)$('o-'+s.id)?.focus()}}),
     el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{openActs.delete(s.id);change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}}));
   const thumb=s.kind==='Route point'?null:g.img?el('a',{className:'thumb',href:place,target:'_blank',rel:'noopener'},el('img',{src:g.img,alt:'Google Maps photo of '+(s.title||short(s.name)),loading:'lazy',onerror:e=>e.target.closest('a').replaceWith(noimg(s,{}))})):noimg(s,g);
-  const li=el('li',{className:'stop'},ctl,el('div',{className:'info'},thumb,el('div',{className:'txt'},title,biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')}),wxText(s)?el('p',{className:'small',textContent:wxText(s)}):null,
+  const li=el('li',{className:'stop'+(openActs.has(s.id)?' open':'')},ctl,el('div',{className:'info'},thumb,el('div',{className:'txt'},title,biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')}),wxText(s)?el('p',{className:'small',textContent:wxText(s)}):null,
       g.img?el('p',{className:'credit'},'Photo: Google Maps'+(g.by?' by ':''),g.by?el('a',{href:/^(https:)?\/\//.test(g.byUrl||'')?g.byUrl.replace(/^\/\//,'https://'):place,target:'_blank',rel:'noopener',textContent:g.by}):''):null)),
     el('div',{className:'body'},
-      desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,notes));
+      desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,notes),acts);
   grip.style.background=rcol(k);li.dataset.id=s.id;drag(grip,li);return li}
 function drag(g,li){g.onpointerdown=e=>{if(e.button)return;e.preventDefault();g.focus();g.setPointerCapture(e.pointerId);
   const list=$('stops'),y0=e.pageY,cards=[...list.querySelectorAll('.stop')],from=cards.indexOf(li),midY=c=>{const r=c.getBoundingClientRect();return r.top+scrollY+r.height/2},mid=cards.map(midY);
