@@ -297,7 +297,7 @@ function links(r){
   if(S.length<(r.here?1:2))return out;
   for(;;){const here=r.here&&!out.length;let end=Math.min(S.length,i+cap+(here?1:2)),u;
     while((u=make(S.slice(i,end),here)).length>2048&&end-i>(here?1:2))end--;
-    out.push({u,from:here?'Where you are':S[i].name,to:S[end-1].name,n:end-i});
+    out.push({u,from:here?'Where you are':S[i].name,to:S[end-1].name,n:end-i,first:S[i],last:S[end-1]});
     if(end>=S.length)break;i=end-1}
   return out}
 function shortest(S){const idx=S.map((_,i)=>i),L=o=>o.reduce((a,x,i)=>i?a+km(S[o[i-1]],S[x]):0,0);
@@ -425,7 +425,9 @@ function side(P=plan(cur)){
     +(prefsOf(cur).length?'\nPrefectures: '+prefsOf(cur).join(', '):'');
   /* One set of Google Maps links per route; long routes are split into parts */
   const leg=(l,i,L)=>{const b=el('button',{type:'button',textContent:'Copy link',onclick:async()=>{try{await navigator.clipboard.writeText(l.u);b.textContent='Copied'}catch{const x=el('input',{value:l.u,readOnly:true});x.setAttribute('aria-label','New link');b.replaceWith(x);x.select()}setTimeout(()=>b.textContent='Copy link',1600)}});
-    return el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+': ':'')+short(l.from)+' to '+short(l.to)}),el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),b))};
+    /* e.g. "Part 1 · 11 points (stops 1–11): Odawara to Hakone" — numbers match the cards and the map */
+    const n1=cur.stops.indexOf(l.first)+1,n2=cur.stops.indexOf(l.last)+1,here=l.from==='Where you are';
+    return el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+' · ':'')+l.n+' points'+(n1&&n2?' (stops '+n1+'–'+n2+')':'')+': '+(here?'Where you are':label(l.first))+' to '+label(l.last)}),el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),b))};
   $('legs').replaceChildren(...(nr?[]:[el('p',{className:'small',textContent:'Add a route to get Google Maps links.'})]),...cur.routes.flatMap((rt,k)=>{const L=links({...cur,stops:stopsOf(cur,rt),here:k===0&&cur.here});
     const h=nr>1?el('h3',{className:'lgh',textContent:DIR[rt.dir]+' · '+rname(cur,rt)}):null;if(h)h.style.setProperty('--rc',rcol(k));
     return [h,...(L.length?L.map(leg):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})])]}));
