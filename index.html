@@ -86,7 +86,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 @media(min-width:900px){#ride{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}#side{position:sticky;top:16px;align-self:start}}
 #name{font-size:24px;font-weight:800;border-color:transparent;padding-left:0;background:none}#name:hover,#name:focus{border-color:var(--line);padding-left:10px}
 @media(max-width:600px){#meta{grid-template-columns:minmax(0,1fr)}}  /* phone: ride date and riders on separate rows */
-#sum{white-space:pre-line}#mapbox{margin:8px 0 18px}#mapbox h2{font-size:20px;margin-bottom:8px}#tools{margin:12px 0 14px}#meta{margin-top:10px}#orig a{display:inline-block;padding-block:10px}
+#sum{white-space:pre-line}#mapbox{margin:8px 0 18px}#mapbox h2{font-size:20px;margin-bottom:8px}#tools{margin:12px 0 14px}#tools:not(:has(button:not([hidden]))){display:none}#meta{margin-top:10px}#orig a{display:inline-block;padding-block:10px}
 #stops{list-style:none;margin:0;padding:0}
 .stop{background:var(--panel);border-radius:12px;padding:14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px}
 .stop.drag{position:relative;z-index:5;box-shadow:0 10px 26px #0006;opacity:.96}
@@ -163,7 +163,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <div class="row" id="wxbar"><label>Weather for<input type="date" id="wxdate"></label><label class="t0">Leave at<input type="time" id="wxt0"></label><button type="button" id="wxgo">Show weather</button><span class="small" id="wxmsg" role="status"></span></div>
 <div id="wxstrip" class="hours" aria-label="Weather along the ride, hour by hour"></div></section>
 <p class="small mapnote" style="margin:6px 0 18px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
-<div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" disabled>Undo</button></div>
+<div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" hidden title="Take back your last change to the stops">↶ Undo last change</button></div>
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
 <form class="row" id="add" style="margin-top:16px"><input id="newstop" style="flex:1 1 200px" aria-label="New stop" placeholder="Add a stop to the last route: name, address or lat, long"><button>Add stop</button></form>
@@ -313,11 +313,11 @@ async function pull(given){if(!ready||busy||dirty.size||typing())return;
 const order=()=>rides.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
 addEventListener('visibilitychange',()=>{if(!Store)return;document.visibilityState==='visible'?pull():flush()});
 addEventListener('beforeunload',e=>{if(dirty.size||busy){flush();e.preventDefault()}else if(cur?.draft)e.preventDefault()});
-const snap=()=>{undo.push(JSON.stringify({stops:cur.stops,routes:cur.routes}));if(undo.length>30)undo.shift();$('undo').disabled=false};
+const snap=()=>{undo.push(JSON.stringify({stops:cur.stops,routes:cur.routes}));if(undo.length>30)undo.shift();$('undo').hidden=false};
 const change=f=>{snap();f();save();draw()};
 const say=t=>{$('note').textContent=t};
 function msg(...n){$('msg').replaceChildren(...n);$('msg').hidden=!n.length}
-function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;if(moved){tab='';wxPick='';$('wxmsg').textContent=''}undo=[];$('undo').disabled=true;say('');keep();sync(r?.draft?DRAFT:'');
+function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;if(moved){tab='';wxPick='';$('wxmsg').textContent=''}undo=[];$('undo').hidden=true;say('');keep();sync(r?.draft?DRAFT:'');
   try{if(!!r!==(location.hash==='#trip'))location.hash=r?'trip':'trips'}catch{}
   draw();if(moved)scrollTo(0,0);google_(r)}
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
@@ -664,7 +664,7 @@ $('del').onclick=async()=>{if(!cur)return;const d=!!cur.draft;
 $('name').oninput=e=>{cur.name=e.target.value||'Untitled ride';save()};
 $('date').onchange=e=>{cur.date=e.target.value;save();draw()};
 $('riders').oninput=e=>{cur.riders=e.target.value.slice(0,300);save()};
-$('undo').onclick=()=>{if(!undo.length)return;const u=JSON.parse(undo.pop());cur.stops=u.stops;cur.routes=u.routes;norm(cur);$('undo').disabled=!undo.length;save();draw()};
+$('undo').onclick=()=>{if(!undo.length)return;const u=JSON.parse(undo.pop());cur.stops=u.stops;cur.routes=u.routes;norm(cur);$('undo').hidden=!undo.length;save();draw()};
 $('add').onsubmit=e=>{e.preventDefault();const v=$('newstop').value.trim();if(!v)return;const p=/^https?:/.test(v)?parse(v):null;if(/^https?:/.test(v)&&!p){say('Paste a long Google Maps link, or type the name.');return}const rt=cur.routes.at(-1),add=p?p.stops:[mk(v)];add.forEach(s=>s.rt=rt.id);change(()=>{cur.stops.push(...add);norm(cur)});$('newstop').value='';google_(cur)};
 for(const k of ['here','exact','hwy','toll'])$(k).onchange=e=>{cur[k]=e.target.checked;save();side()};
 for(const k of ['t0','kmh','tank','cap'])$(k).onchange=e=>{cur[k]=k==='t0'?e.target.value||'08:00':Math.max(1,+e.target.value||0);save();draw()};
