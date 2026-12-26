@@ -83,7 +83,8 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 
 <style>
 #ride{padding-block:20px 70px;display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){#ride{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}#side{position:sticky;top:16px;align-self:start}}
+#ride{max-width:980px}
+#settings{border-top:4px solid var(--sign);padding-top:14px;margin-top:14px}#meta2{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
 #name{font-size:24px;font-weight:800;border-color:transparent;padding-left:0;background:none}#name:hover,#name:focus{border-color:var(--line);padding-left:10px}
 @media(max-width:600px){#meta{grid-template-columns:minmax(0,1fr)}}  /* phone: ride date and riders on separate rows */
 #sum{white-space:pre-line}#mapbox{margin:8px 0 18px}#mapbox h2{font-size:20px;margin-bottom:8px}#tools{margin:12px 0 14px}#tools:not(:has(button:not([hidden]))){display:none}#meta{margin-top:10px}#orig a{display:inline-block;padding-block:10px}
@@ -176,7 +177,10 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <div>
 <input id="name" aria-label="Ride name" maxlength="200">
 <p class="small" id="sum"></p>
+<section id="settings"><h2 class="secth">Ride settings</h2>
 <div class="fields" id="meta"><label>Ride date<input type="date" id="date"></label><label>Riders<input id="riders" placeholder="Names, separated by commas" autocomplete="off"></label></div>
+<div class="fields" id="meta2"><label>Leave at (first route)<input type="time" id="t0"></label><label>Average km/h<input type="number" id="kmh" min="10" max="120"></label><label>Tank range, km<input type="number" id="tank" min="30" max="900"></label></div>
+<p class="small" style="margin-top:8px">Distances are estimates: straight line plus 35% for bends. Fuel assumes you leave with a full tank and refill at stops marked Fuel.</p></section>
 <p class="small" id="orig"></p>
 <section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes"></div></section>
 <!-- Only this part stays at the top when "Lock map position" is ticked -->
@@ -192,10 +196,6 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <ol id="stops"></ol>
 <form class="row" id="add" style="margin-top:16px"><input id="newstop" style="flex:1 1 200px" aria-label="New stop" placeholder="Add a stop to the last route: name, address or lat, long"><button>Add stop</button></form>
 <button type="button" class="go" id="addr" style="margin-top:16px">+ Add route</button>
-</div>
-<div id="side">
-<section><h2>Time and fuel</h2><div class="fields"><label>Leave at (first route)<input type="time" id="t0"></label><label>Average km/h<input type="number" id="kmh" min="10" max="120"></label><label>Tank range, km<input type="number" id="tank" min="30" max="900"></label></div>
-<p class="small" style="margin-top:8px">Distances are estimates: straight line plus 35% for bends. Fuel assumes you leave with a full tank and refill at stops marked Fuel.</p></section>
 </div>
 </main>
 
