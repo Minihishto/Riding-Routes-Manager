@@ -108,7 +108,8 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 .route-head{list-style:none;margin:22px 0 10px;padding:12px 14px;border-radius:12px;border-left:8px solid var(--rc,#1450a8);background:light-dark(#e6edf8,#172d58)}
 .route-head:first-child{margin-top:0}.route-head .row{margin-top:8px}.route-head .rname{font-size:19px;font-weight:800;flex:1 1 200px;background:none;border-color:transparent;padding-left:0}.route-head .rname:hover,.route-head .rname:focus{border-color:var(--line);padding-left:10px}
 .route-head button,.route-head .btn{padding:6px 11px;font-size:14px}.route-head .fields{margin-top:8px}.route-head .empty{margin-top:8px}
-#legend button{padding:4px 10px;font-size:14px;min-height:36px;font-weight:600}#legend i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--rc)}
+#legend{gap:6px}#legend button{padding:6px 12px;font-size:15px;border-radius:999px}#legend i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--rc);border:2px solid #fff}
+#legend button[aria-selected=true]{background:var(--sign);border-color:var(--sign);color:#fff}
 .lgh{font-size:16px;margin:12px 0 6px;padding-left:10px;border-left:6px solid var(--rc,#1450a8)}
 #osm .leaflet-popup-content{font-size:15px}
 #map text{fill:#0d1c38;font-weight:800;font-size:13px;text-anchor:middle;dominant-baseline:central}
@@ -121,7 +122,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <p class="small" id="sum"></p>
 <div class="fields" id="meta"><label>Ride date<input type="date" id="date"></label><label>Riders<input id="riders" placeholder="Names, separated by commas" autocomplete="off"></label></div>
 <p class="small" id="orig"></p>
-<section id="mapbox"><h2>Ride map</h2><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg><div id="legend" class="row" style="margin-top:8px"></div><p class="small" style="margin-top:6px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap.</p></section>
+<section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes" style="margin-bottom:10px"></div><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg><p class="small" style="margin-top:6px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap.</p></section>
 <div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" disabled>Undo</button></div>
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
@@ -148,7 +149,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 const $=i=>document.getElementById(i),KINDS=['Stop','Fuel','Food','Coffee','View','Onsen','Shrine or temple','Hotel','Route point'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a.includes('-')?e.setAttribute(a,p[a]):e[a]=p[a];e.append(...k.filter(x=>x!=null));return e};
-let rides=[],cur=null,undo=[],openDetails=new Set(),newRide=false;
+let rides=[],cur=null,undo=[],openDetails=new Set(),newRide=false,tab='';  /* tab: the route shown, '' = all */
 
 /* reading links */
 const dec=s=>{s=s.replace(/\+/g,' ');try{return decodeURIComponent(s)}catch{return s}};
@@ -262,7 +263,7 @@ const snap=()=>{undo.push(JSON.stringify({stops:cur.stops,routes:cur.routes}));i
 const change=f=>{snap();f();save();draw()};
 const say=t=>{$('note').textContent=t};
 function msg(...n){$('msg').replaceChildren(...n);$('msg').hidden=!n.length}
-function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;routeForm(false);undo=[];$('undo').disabled=true;say('');keep();sync(r?.draft?DRAFT:'');
+function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;routeForm(false);if(moved)tab='';undo=[];$('undo').disabled=true;say('');keep();sync(r?.draft?DRAFT:'');
   try{if(!!r!==(location.hash==='#trip'))location.hash=r?'trip':'trips'}catch{}
   draw();if(moved)scrollTo(0,0);google_(r)}
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
@@ -299,8 +300,8 @@ function draw(){
   for(const k of ['t0','kmh','tank','cap','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren();
   for(const k of ['here','exact','hwy','toll'])$(k).checked=!!cur[k];
-  const P=plan(cur),items=[];
-  cur.routes.forEach((rt,k)=>{items.push(routeHead(rt,k,P));
+  const P=plan(cur),items=[];if(!cur.routes.some(rt=>rt.id===tab))tab='';
+  cur.routes.forEach((rt,k)=>{if(tab&&rt.id!==tab)return;items.push(routeHead(rt,k,P));
     cur.stops.forEach((s,i)=>{if(s.rt!==rt.id)return;if(i&&!P.rows[i].fresh)items.push(hop(P.rows[i]));items.push(card(s,i,P.rows[i]))})});
   $('stops').replaceChildren(...items);
   side(P)}
@@ -337,21 +338,23 @@ function side(P=plan(cur)){
   $('legs').replaceChildren(...cur.routes.flatMap((rt,k)=>{const L=links({...cur,stops:stopsOf(cur,rt),here:k===0&&cur.here});
     const h=nr>1?el('h3',{className:'lgh',textContent:rname(cur,rt)}):null;if(h)h.style.setProperty('--rc',rcol(k));
     return [h,...(L.length?L.map(leg):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})])]}));
-  /* Map legend: which colour is which route. Tap a name to zoom to it. */
-  $('legend').replaceChildren(...(nr>1?[el('button',{type:'button',textContent:'Whole ride',onclick:()=>focusRoute(null)})]:[]),...(nr>1?cur.routes.map((rt,k)=>{const b=el('button',{type:'button',title:'Show this route on the map',onclick:()=>focusRoute(rt)},el('i'),rname(cur,rt));b.style.setProperty('--rc',rcol(k));return b}):[]));
+  /* Route tabs: All routes, Route 1, Route 2... A tab shows only that route on the map and in the list. */
+  const tb=(id,lab,k,title)=>{const b=el('button',{type:'button',role:'tab','aria-selected':String(tab===id),title,onclick:()=>{tab=id;draw()}},k==null?null:el('i'),lab);if(k!=null)b.style.setProperty('--rc',rcol(k));return b};
+  $('legend').replaceChildren(...(nr>1?[tb('','All routes',null,'Show the whole ride'),...cur.routes.map((rt,k)=>tb(rt.id,'Route '+(k+1),k,rname(cur,rt)))]:[]));
   map()}
 let osm=null,pins=null,seen='';
-function roadMap(){const M=window.L;if(!M||!cur)return false;const a=cur.stops.map((s,i)=>({s,i})).filter(x=>has(x.s));$('osm').hidden=!a.length;$('map').style.display=a.length?'none':'';if(!a.length)return false;if(!$('osm').clientWidth)return true;
+function roadMap(){const M=window.L;if(!M||!cur)return false;const a=cur.stops.map((s,i)=>({s,i})).filter(x=>has(x.s)&&(!tab||x.s.rt===tab));$('osm').hidden=!a.length;$('map').style.display=a.length?'none':'';if(!a.length)return false;if(!$('osm').clientWidth)return true;
   if(!osm){osm=M.map('osm',{scrollWheelZoom:false,dragging:!M.Browser.mobile});M.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(osm);pins=M.layerGroup().addTo(osm)}
-  osm.invalidateSize();const pts=a.map(x=>[x.s.lat,x.s.lng]),key=cur.id+JSON.stringify(pts);
+  osm.invalidateSize();const pts=a.map(x=>[x.s.lat,x.s.lng]),key=cur.id+tab+JSON.stringify(pts);
   if(key!==seen){seen=key;osm.fitBounds(pts,{padding:[34,34],maxZoom:14,animate:false})}
   pins.clearLayers();let last=null;
   /* one coloured line per route; a route that continues is joined to the end of the one before */
-  cur.routes.forEach((rt,k)=>{const P=a.filter(x=>x.s.rt===rt.id).map(x=>[x.s.lat,x.s.lng]);if(rt.cont&&k&&last&&P.length)P.unshift(last);
+  cur.routes.forEach((rt,k)=>{const P=a.filter(x=>x.s.rt===rt.id).map(x=>[x.s.lat,x.s.lng]);if(!tab&&rt.cont&&k&&last&&P.length)P.unshift(last);
     if(P.length>1)M.polyline(P,{className:'way',color:rcol(k),weight:5,opacity:.9}).addTo(pins);const own=a.filter(x=>x.s.rt===rt.id);if(own.length)last=[own.at(-1).s.lat,own.at(-1).s.lng]});
   a.forEach(({s,i})=>{const t=(i+1)+'. '+(s.title||short(s.name)),c=rcol(rix(cur,s));
     M.marker([s.lat,s.lng],{title:t,icon:M.divIcon({className:'pin'+(s.kind==='Fuel'?' fuel':''),html:'<b style="background:'+c+'">'+(i+1)+'</b>',iconSize:[30,30]})}).bindPopup(el('strong',{textContent:t})).addTo(pins)});return true}
-function focusRoute(rt){const p=(rt?stopsOf(cur,rt):cur.stops).filter(has).map(s=>[s.lat,s.lng]);if(!osm||!p.length)return;$('mapbox').scrollIntoView({behavior:'smooth',block:'start'});osm.fitBounds(p,{padding:[34,34],maxZoom:14})}
+/* 'Show on map' in a route header: open that route's tab and scroll up to the map */
+function focusRoute(rt){tab=rt?rt.id:'';draw();$('mapbox').scrollIntoView({behavior:'smooth',block:'start'})}
 function map(){if(!cur||roadMap())return;const v=$('map'),W=v.clientWidth||320,H=260,a=cur.stops.map((s,i)=>({lat:s.lat,lng:s.lng,kind:s.kind,i})).filter(has);v.setAttribute('viewBox',`0 0 ${W} ${H}`);
   if(a.length<2){v.innerHTML=`<text x="${W/2}" y="${H/2}" style="fill:#fff;font-weight:600">Positions not known yet</text>`;return}
   const c=Math.cos(a[0].lat*Math.PI/180),X=a.map(s=>s.lng*c),Y=a.map(s=>-s.lat),x0=Math.min(...X),y0=Math.min(...Y),w=Math.max(...X)-x0||1e-6,h=Math.max(...Y)-y0||1e-6,k=Math.min((W-60)/w,(H-60)/h),
