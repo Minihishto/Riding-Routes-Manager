@@ -158,7 +158,8 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 .hr{flex:none;width:92px;scroll-snap-align:start;background:var(--panel);border-radius:10px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:2px}
 .hr .day{font-size:12px;font-weight:800;color:var(--link)}.hr .tm{font-weight:800}.hr .ic{font-size:24px;line-height:1.2}.hr .tp{font-size:18px;font-weight:800}
 .hr .rn{font-size:12px;color:var(--soft)}.hr .pl{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wxbar{margin-top:4px;align-items:flex-end}#wxbar label.t0{flex:0 1 130px}#wxbar label.rt{flex:1 1 100%;max-width:420px}.hr .no{align-self:center;min-width:28px;padding:0 6px;border-radius:999px;color:#fff;font-weight:800;font-size:14px}#wxbar label{font-size:14px;font-weight:600;flex:0 1 200px}#wxmsg{flex:1 1 100%}
+#wxbar{margin-top:4px;align-items:flex-end}#wxbar label.t0{flex:0 1 130px}#wxbar label.rt{flex:1 1 100%;max-width:420px}#wxgo{background:var(--sign);border-color:var(--sign);color:#fff}
+@media(max-width:600px){#wxbar label.wd,#wxbar label.t0{flex:1 1 calc(50% - 4px);max-width:none}#wxgo{flex:1 1 100%}}.hr .no{align-self:center;min-width:28px;padding:0 6px;border-radius:999px;color:#fff;font-weight:800;font-size:14px}#wxbar label{font-size:14px;font-weight:600;flex:0 1 200px}#wxmsg{flex:1 1 100%}
 #mapwrap.locked{position:sticky;top:0;z-index:20;background:var(--bg);padding-bottom:8px;box-shadow:0 8px 12px -10px #0009}
 #mapwrap.locked #osm{height:min(40vh,330px)}#mapwrap.locked #map{height:min(30vh,220px)}
 .stop{scroll-margin-top:calc(var(--mapH,0px) + 12px)}.stop.on{outline:3px solid var(--sun);outline-offset:2px}
@@ -186,7 +187,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <!-- Only this part stays at the top when "Lock map position" is ticked -->
 <div id="mapwrap"><label class="check" id="locklab"><input type="checkbox" id="lockmap"> Lock map position</label><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg></div>
 <section id="wxbox"><h2>Weather Forecast</h2>
-<div class="row" id="wxbar"><label class="rt">Route<select id="wxroute"></select></label><label>Weather for<input type="date" id="wxdate"></label><label class="t0">Leave at<input type="time" id="wxt0"></label><button type="button" id="wxgo">Show weather</button><span class="small" id="wxmsg" role="status"></span></div>
+<div class="row" id="wxbar"><label class="rt">Route<select id="wxroute"></select></label><label class="wd">Weather date<input type="date" id="wxdate"></label><label class="t0">Leave at<input type="time" id="wxt0"></label><button type="button" id="wxgo">Show weather forecast</button><span class="small" id="wxmsg" role="status"></span></div>
 <div id="wxstrip" class="hours" aria-label="Weather along the ride, hour by hour"></div></section>
 <p class="small mapnote" style="margin:6px 0 18px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
 <hr class="sep">
@@ -717,7 +718,7 @@ const shortHelp=(href,why)=>[el('strong',{textContent:(why?'The short link could
 const savedShort=href=>rides.find(r=>(r.routes||[]).some(rt=>rt.source===href));
 /* A new ride with one route. It starts as a draft: nothing is saved until you press Save ride. */
 function rideFrom(p,source){const rt=newRoute({source});p.stops.forEach(s=>s.rt=rt.id);
-  return blank({stops:p.stops,routes:[rt],here:p.here,hwy:/highways/.test(p.avoid),toll:/tolls/.test(p.avoid),source,draft:true,
+  return blank({v:2,stops:p.stops,routes:[rt],here:p.here,hwy:/highways/.test(p.avoid),toll:/tolls/.test(p.avoid),source,draft:true,
     name:(p.here||xy(p.stops[0].name)?'Ride to ':short(p.stops[0].name)+' to ')+short(p.stops.at(-1).name)})}
 const pointsNote=p=>{const v=p.stops.filter(s=>s.kind==='Route point').length;return (v?v+' dragged route points were kept as stops, so the new link follows the same roads. ':'')+(p.dropped?p.dropped+(p.dropped===1?' point had':' points had')+' no name and no map position in the link, so '+(p.dropped===1?'it was':'they were')+' left out.':'')};
 
@@ -744,7 +745,7 @@ $('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const out=$('
   try{location.hash='trip'}catch{}};  /* back to the ride, on the new route's tab */
 $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop'],['Lake Okutama, Tokyo',35.79,139.05,'View'],['Michi-no-Eki Tabayama, Yamanashi',35.789,138.922,'Food'],['Yanagisawa Pass, Yamanashi',35.743,138.83,'View'],['Koshu Station, Yamanashi',35.7043,138.7352,'Stop']];
   const go=newRoute(),back=newRoute({cont:false,t0:'15:00',dir:'back'});
-  const r=blank({name:'Okutama to Koshu',sample:true,draft:true,routes:[go,back],stops:[...S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0,rt:go.id})),
+  const r=blank({v:2,name:'Okutama to Koshu',sample:true,draft:true,routes:[go,back],stops:[...S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0,rt:go.id})),
     ...[S[4],S[0]].map(([n,lat,lng,kind])=>mk(n,{lat,lng,src:'approx',kind,rt:back.id}))]});open(r)};
 /* Paste boxes open only when needed */
 $('newride').onclick=$('newride2').onclick=()=>{msg();$('newmsg').replaceChildren();try{location.hash='new'}catch{}};
@@ -782,6 +783,7 @@ const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 /* Called by the Firebase script after you sign in */
 self.rtmStart=async(store,u)=>{Store=store;
   try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$('wait').hidden=true;
+    rides.forEach(r=>{if(!(r.v>=2)){r.kmh=80;r.v=2;save(r)}});  /* one-time change: average speed 80 km/h on all rides */
     showUse();open(/^#(trip|route|copy)$/.test(location.hash)?last():null);if(location.hash==='#new'){newRide=true;draw()}Store.watch(list=>pull(list));
     rides.forEach(needArea)}  /* older trips get their towns in the background, for the filters */
   catch(e){Store=null;$('wait').hidden=true;$('signin').hidden=false;
