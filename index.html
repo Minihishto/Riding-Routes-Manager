@@ -58,7 +58,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #empty{padding-block:28px 60px}#empty svg{display:block;width:100%;height:auto;border-radius:12px}
 #empty p{margin:18px 0 14px;max-width:60ch}
 </style>
-<div id="shelf" hidden><div class="wrap"><button id="back">← All rides</button><div class="row"><button id="keepit" class="go" hidden>Save ride</button><button id="dup">Duplicate ride</button><button id="del">Delete ride</button></div></div></div>
+<div id="shelf" hidden><div class="wrap"><button id="back">← All rides</button><div class="row"><button id="keepit" class="go" hidden>Save ride</button><button id="dup">Duplicate</button><button id="del">Delete</button></div></div></div>
 <div class="wrap small" id="sync" role="status"></div>
 <p id="wait" class="wrap" style="padding-block:28px">Opening your rides</p>
 <section id="signin" class="wrap" style="padding-block:28px" hidden><p style="margin-bottom:14px">Sign in to see your rides. Only your Google account can open them.</p><button class="go" id="gin">Sign in with Google</button><p id="ginmsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere"></p></section>
@@ -399,7 +399,7 @@ function draw(){
   $('trips').hidden=!!cur||!ready||newRide||!rides.length;$('empty').hidden=!!cur||!ready||newRide||!!rides.length;
   if(!cur){table();return}
   needArea(cur);
-  $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete ride';
+  $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete';
   if(document.activeElement!==$('name'))$('name').value=cur.name;
   for(const k of ['t0','kmh','tank','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren();
@@ -767,7 +767,7 @@ function ask(text,yes){return new Promise(ok=>{const d=$('ask');$('askt').textCo
 $('ask').onclick=e=>{const d=$('ask'),r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()};  /* tap outside the box = cancel */
 $('back').onclick=async()=>{if(cur?.draft&&!await ask('Leave without saving? This new ride will be lost.','Leave without saving'))return;msg();open(null)};
 $('del').onclick=async()=>{if(!cur)return;const d=!!cur.draft;
-  if(!await ask(d?'Discard this new ride? It has not been saved.':'Delete the ride "'+cur.name+'"? This cannot be undone.',d?'Discard':'Delete ride'))return;
+  if(!await ask(d?'Discard this new ride? It has not been saved.':'Delete the ride "'+cur.name+'"? This cannot be undone.',d?'Discard':'Delete'))return;
   if(d){msg();open(null);return}
   const id=cur.id;rides=rides.filter(r=>r.id!==id);delete base[id];keep();Store.remove(id).then(()=>sync('Ride deleted'),()=>msg('The ride could not be deleted. Reload the page and try again.'));msg();open(null)};
 $('name').oninput=e=>{cur.name=e.target.value||'Untitled ride';save()};
