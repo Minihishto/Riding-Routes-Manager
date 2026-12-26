@@ -104,7 +104,12 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 .info{display:flex;gap:12px;align-items:flex-start}.info .txt{flex:1;min-width:0}.info .txt>p{margin-top:2px}
 .thumb,.noimg{flex:none;width:96px;height:96px;border-radius:10px;overflow:hidden;display:block}.thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .noimg{background:light-dark(#dbe5f5,#1b3260);color:var(--soft);display:flex;align-items:center;justify-content:center}
-@media(max-width:600px){.thumb,.noimg{width:80px;height:80px}}.credit{font-size:12px;color:var(--soft)}
+@media(max-width:600px){.thumb,.noimg{width:80px;height:80px}
+  /* Phone card: photo and name side by side, then town, time and weather across the full width (also under the photo) */
+  .info{display:grid;grid-template-columns:80px minmax(0,1fr);gap:6px 12px;align-items:start}
+  .info .txt{display:contents}.info .txt>*{grid-column:1/-1;margin-top:0}
+  .info .txt>:first-child{grid-column:2;grid-row:1;align-self:center}
+  .info:not(:has(.thumb,.noimg)) .txt>:first-child{grid-column:1/-1}}.credit{font-size:12px;color:var(--soft)}
 .biz{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-size:15px}.biz b{font-weight:800}
 .stars{position:relative;display:inline-block;letter-spacing:1px;color:var(--line);line-height:1;white-space:nowrap}.stars i{position:absolute;left:0;top:0;overflow:hidden;font-style:normal;color:light-dark(#d98a00,#ffc629)}
 .stop .body{grid-column:2}.stop .body>*{margin-top:8px}
