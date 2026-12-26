@@ -91,7 +91,12 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 .stop{background:var(--panel);border-radius:12px;padding:14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px}
 .stop.drag{position:relative;z-index:5;box-shadow:0 10px 26px #0006;opacity:.96}
 .grip{touch-action:none;cursor:grab;width:44px;height:52px;background:var(--sign);color:#fff;border:0;padding:0;flex-direction:column;gap:0;font-size:20px;font-weight:800;line-height:1.1}
-.grip svg{display:block}.ctl{grid-row:1/span 2}
+.grip svg{display:block}
+/* left column: number, ⚙, and (when ⚙ is open) ↑ ↓ 📝 ✕ */
+.ctl{grid-row:1/span 2;display:flex;flex-direction:column;gap:6px}.ctl button:not(.grip){width:44px;height:40px;min-height:40px;padding:0;font-size:18px}
+.ctl button:not(.grip):not(.gear){display:none}.ctl.open button:not(.grip):not(.gear){display:inline-flex}
+.ctl.open .gear{background:var(--sign);border-color:var(--sign);color:#fff}.ctl .rm{color:var(--red)}.ctl .note.on{outline:3px solid var(--sun)}
+.rename{font-size:18px;font-weight:700}.notes{display:block;font-size:14px;font-weight:600}.notes textarea{margin-top:4px}
 .foot{display:flex;gap:8px;align-items:flex-start}.foot details{flex:1;min-width:0}
 .acts{display:flex;gap:6px;flex:none}.acts button{width:40px;height:40px;min-height:40px;padding:0;font-size:18px}.acts .rm{color:var(--red)}
 .acts button:not(.gear){display:none}.acts.open button:not(.gear){display:inline-flex}.acts.open .gear{background:var(--sign);border-color:var(--sign);color:#fff}
@@ -178,7 +183,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 const $=i=>document.getElementById(i),KINDS=['Stop','Fuel','Food','Coffee','View','Onsen','Shrine or temple','Hotel','Route point'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a.includes('-')?e.setAttribute(a,p[a]):e[a]=p[a];e.append(...k.filter(x=>x!=null));return e};
-let rides=[],cur=null,undo=[],openDetails=new Set(),openActs=new Set(),newRide=false,addRoute=false,tab='';  /* tab: the route shown, '' = all */
+let rides=[],cur=null,undo=[],openDetails=new Set(),openActs=new Set(),openNotes=new Set(),renaming='',newRide=false,addRoute=false,tab='';  /* tab: the route shown, '' = all */
 
 /* reading links */
 const dec=s=>{s=s.replace(/\+/g,' ');try{return decodeURIComponent(s)}catch{return s}};
@@ -441,25 +446,31 @@ function card(s,i,p){
   const rated=typeof rating==='number'&&rating>0&&rating<=5;let st=null;
   if(rated){st=el('span',{className:'stars','aria-hidden':'true'},'★★★★★',el('i',{},'★★★★★'));st.lastChild.style.width=rating*20+'%'}
   const biz=rated||kindOf?el('p',{className:'biz'},rated?el('b',{textContent:rating.toFixed(1)}):null,st,rated&&reviews?el('span',{textContent:'('+reviews+' reviews)'}):null,kindOf?el('span',{textContent:kindOf}):null):null;
-  const det=el('details',{open:openDetails.has(s.id),ontoggle:e=>openDetails[e.target.open?'add':'delete'](s.id)},el('summary',{textContent:'Edit, notes and time'}),el('div',{className:'fields'},
-    f('Place name (only changes what is shown; also used for this place in your other rides)',el('input',{value:s.title||'',id:'t-'+s.id,maxLength:120,placeholder:knownName(s)||(xy(s.name)?'e.g. Viewpoint on Route 20':short(s.name)),
-      onchange:e=>{const v=e.target.value.trim();if(v)s.title=v;else delete s.title;save();draw()}}),'wide'),
-    f('Address used in the Google Maps link',el('input',{value:s.name,id:'n-'+s.id,onchange:e=>{const v=e.target.value.trim();if(v)change(()=>{s.name=v;delete s.lat;delete s.lng;delete s.src;delete s.desc;G.delete(s.id);for(const k of ['title','pid','url','cid','rating','reviews','biz','checked','area','pref'])delete s[k];Object.assign(s,xy(v)?{...xy(v),src:'link'}:{})});google_(cur)}}),'wide'),
-    f('Type',el('select',{id:'k-'+s.id,onchange:e=>change(()=>s.kind=e.target.value)},...KINDS.map(k=>el('option',{textContent:k,value:k,selected:k===s.kind})))),
-    f('Stay, minutes',el('input',{type:'number',min:0,max:1440,value:s.stay||0,id:'s-'+s.id,onchange:e=>change(()=>s.stay=Math.max(0,+e.target.value||0))})),
-    f('Notes',el('textarea',{rows:2,value:s.note||'',id:'o-'+s.id,oninput:e=>set('note',e.target.value)}),'wide')));
+  /* ✎: rename the place right on the card. Only the shown name changes; it is also used for this place in your other rides. */
+  const shown=knownName(s)||g.name||(xy(s.name)?s.name:short(s.name));
+  const title=renaming===s.id
+    ?el('input',{className:'rename',value:s.title||'',id:'t-'+s.id,maxLength:120,placeholder:shown,'aria-label':'Place name',
+        onkeydown:e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.target.dataset.cancel='1';e.target.blur()}},
+        onblur:e=>{if(!e.target.dataset.cancel){const v=e.target.value.trim();if(v)s.title=v;else delete s.title;save()}renaming='';setTimeout(draw)}})
+    :el('h3',{},el('a',{href:place,target:'_blank',rel:'noopener',textContent:shown}),
+        el('button',{type:'button',className:'pen',textContent:'✎',title:'Rename this place','aria-label':'Rename stop '+(i+1),onclick:()=>{renaming=s.id;draw();const x=$('t-'+s.id);x?.focus();x?.select()}}));
+  /* 📝: notes box, opened from the ⚙ buttons */
+  const notes=openNotes.has(s.id)
+    ?el('label',{className:'notes'},'Notes',el('textarea',{rows:3,value:s.note||'',id:'o-'+s.id,placeholder:'Your notes for this stop',oninput:e=>set('note',e.target.value)}))
+    :s.note?el('p',{className:'small',textContent:'Note: '+s.note}):null;
+  /* Left column: number (drag), ⚙, and when ⚙ is open: ↑ ↓ 📝 ✕ */
+  const ctl=el('div',{className:'ctl'+(openActs.has(s.id)?' open':'')},grip,
+    el('button',{type:'button',className:'gear',textContent:'⚙',title:'Move, notes or remove','aria-label':'More for stop '+(i+1),'aria-expanded':String(openActs.has(s.id)),
+      onclick:e=>{openActs[openActs.has(s.id)?'delete':'add'](s.id);const c=e.currentTarget.parentElement;c.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',String(c.classList.contains('open')))}}),
+    up('↑',-1,'Move stop '+(i+1)+' up'),up('↓',1,'Move stop '+(i+1)+' down'),
+    el('button',{type:'button',className:'note'+(openNotes.has(s.id)?' on':''),textContent:'📝',title:'Notes','aria-label':'Notes for stop '+(i+1),
+      onclick:()=>{const o=!openNotes.has(s.id);openNotes[o?'add':'delete'](s.id);draw();if(o)$('o-'+s.id)?.focus()}}),
+    el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{openActs.delete(s.id);change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}}));
   const thumb=s.kind==='Route point'?null:g.img?el('a',{className:'thumb',href:place,target:'_blank',rel:'noopener'},el('img',{src:g.img,alt:'Google Maps photo of '+(s.title||short(s.name)),loading:'lazy',onerror:e=>e.target.closest('a').replaceWith(noimg(s,{}))})):noimg(s,g);
-  const li=el('li',{className:'stop'},el('div',{className:'ctl'},grip),el('div',{className:'info'},thumb,el('div',{className:'txt'},el('h3',{},el('a',{href:place,target:'_blank',rel:'noopener',textContent:knownName(s)||g.name||(xy(s.name)?s.name:short(s.name))}),
-        el('button',{type:'button',className:'pen',textContent:'✎',title:'Rename this place','aria-label':'Rename stop '+(i+1),onclick:()=>{openDetails.add(s.id);draw();const x=$('t-'+s.id);x?.focus();x?.select()}})),biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')}),wxText(s)?el('p',{className:'small',textContent:wxText(s)}):null,
+  const li=el('li',{className:'stop'},ctl,el('div',{className:'info'},thumb,el('div',{className:'txt'},title,biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')}),wxText(s)?el('p',{className:'small',textContent:wxText(s)}):null,
       g.img?el('p',{className:'credit'},'Photo: Google Maps'+(g.by?' by ':''),g.by?el('a',{href:/^(https:)?\/\//.test(g.byUrl||'')?g.byUrl.replace(/^\/\//,'https://'):place,target:'_blank',rel:'noopener',textContent:g.by}):''):null)),
     el('div',{className:'body'},
-      desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,s.note&&!openDetails.has(s.id)?el('p',{className:'small',textContent:'Note: '+s.note}):null,
-      el('div',{className:'foot'},det,el('div',{className:'acts'+(openActs.has(s.id)?' open':'')},
-        /* ⚙ shows or hides the move and remove buttons */
-        el('button',{type:'button',className:'gear',textContent:'⚙',title:'Move or remove','aria-label':'Move or remove stop '+(i+1),'aria-expanded':String(openActs.has(s.id)),
-          onclick:e=>{openActs[openActs.has(s.id)?'delete':'add'](s.id);const a=e.currentTarget.parentElement;a.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',String(a.classList.contains('open')))}}),
-        up('↑',-1,'Move stop '+(i+1)+' up'),up('↓',1,'Move stop '+(i+1)+' down'),
-        el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{openActs.delete(s.id);change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}})))));
+      desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,notes));
   grip.style.background=rcol(k);li.dataset.id=s.id;drag(grip,li);return li}
 function drag(g,li){g.onpointerdown=e=>{if(e.button)return;e.preventDefault();g.focus();g.setPointerCapture(e.pointerId);
   const list=$('stops'),y0=e.pageY,cards=[...list.querySelectorAll('.stop')],from=cards.indexOf(li),midY=c=>{const r=c.getBoundingClientRect();return r.top+scrollY+r.height/2},mid=cards.map(midY);
