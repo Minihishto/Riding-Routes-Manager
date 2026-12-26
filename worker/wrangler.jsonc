@@ -1,0 +1,13 @@
+// Cloudflare Worker settings. Nothing secret here:
+// the Google Maps key (part 2) will be added as a Cloudflare Secret, never in this file.
+{
+  "name": "rtm-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "vars": {
+    "FIREBASE_PROJECT": "riding-routes-manager",
+    "OWNER_UID": "FXQqeRa73JU3YbmrDT2EKLq93Q23",
+    "ALLOWED_ORIGINS": "https://minihishto.github.io,http://localhost:8080"
+  }
+}

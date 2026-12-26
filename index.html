@@ -363,14 +363,20 @@ $('desc').onclick=()=>google_(cur,true);
 $('load').onsubmit=async e=>{e.preventDefault();if(!ready)return;const t=$('link').value;let raw=(/https?:\/\/\S+/.exec(t)||[t.trim()])[0].replace(/[)>\]]+$/,'');if(!raw)return;
   let u=null,short_='';try{u=new URL(raw)}catch{}
   if(u&&(u.hostname==='maps.app.goo.gl'||u.hostname==='goo.gl')){
-    /* A web page cannot open short links by itself, so show how to get the long address */
     const again=rides.find(x=>x.source===u.href);
     if(again){open(again);$('link').value='';msg('You already saved this trip, so it is open below.');return}
-    msg(el('strong',{textContent:'This is a short link. Please get the long address:'}),el('ol',{},
+    /* Ask our Cloudflare Worker to open it. Only works for the owner, signed in. */
+    let why='';
+    if(self.rtmApi){$('go').disabled=true;msg('Opening your short link');
+      try{const a=await self.rtmApi('/short',{url:u.href});const L=new URL(a.url);if(!/(^|\.)google\.[a-z.]+$/.test(L.hostname))throw new Error('unexpected address');raw=L.href;short_=u.href;u=L;msg()}
+      catch(x){why=x.message||'no connection'}finally{$('go').disabled=false}}
+    if(!short_){
+    /* Fallback: show how to get the long address by hand */
+    msg(el('strong',{textContent:(why?'The short link could not be opened ('+why+'). ':'This is a short link. ')+'Please get the long address:'}),el('ol',{},
       el('li',{},el('a',{href:u.href,target:'_blank',rel:'noopener',textContent:'Open the short link'}),'. On a phone, if the Google Maps app opens, press and hold the link and choose to open it in a new tab instead.'),
       el('li',{textContent:'Wait until the route shows in the browser.'}),
       el('li',{textContent:'Copy the whole address from the address bar. It starts with https://www.google.com/maps/dir/'}),
-      el('li',{textContent:'Paste it above and press Show my stops.'})));return}
+      el('li',{textContent:'Paste it above and press Show my stops.'})));return}}
   const p=u&&parse(raw);if(!p){msg('No stops found in that. Paste a Google Maps directions link.');return}
   msg();$('link').value='';
   if(p.stops.length===1&&cur&&!p.here){change(()=>cur.stops.push(p.stops[0]));say('Stop added to the end.');google_(cur);return}
@@ -432,6 +438,15 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app);
 /* Keeps a copy on the device, so trips you opened before still show with weak signal */
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const $=i=>document.getElementById(i);
+
+/* Our Cloudflare Worker (short links now, Google photos later). It holds any secret keys; this page holds none.
+   Every call carries your sign-in proof, and the Worker refuses anyone who is not you. */
+const API='';  /* filled in after the Worker is published */
+if(API)self.rtmApi=async(path,body)=>{const t=await auth.currentUser?.getIdToken();if(!t)throw new Error('not signed in');
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
+  try{const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(body),signal:ctl.signal});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'helper error '+r.status);return j}
+  finally{clearTimeout(timer)}};
 
 function makeStore(uid){const col=collection(db,'users',uid,'trips'),ref=id=>doc(col,id);
   return {where:'in your Firebase database',
