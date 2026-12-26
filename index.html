@@ -107,7 +107,7 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 #stops{list-style:none;margin:0;padding:0}
 .stop{background:var(--panel);border-radius:12px;padding:14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px}
 .stop.drag{position:relative;z-index:5;box-shadow:0 10px 26px #0006;opacity:.96}
-.grip{touch-action:none;cursor:grab;width:44px;height:52px;background:var(--sign);color:#fff;border:0;padding:0;flex-direction:column;gap:0;font-size:20px;font-weight:800;line-height:1.1}
+.grip{display:flex;align-items:center;justify-content:center;border-radius:8px;width:44px;height:52px;background:var(--sign);color:#fff;border:0;padding:0;flex-direction:column;gap:0;font-size:20px;font-weight:800;line-height:1.1}
 .grip svg{display:block}
 /* left column: number and ⚙; ⚙ opens a row of ↑ ↓ 📝 ✕ across the bottom of the card */
 .ctl{grid-row:1/span 2;display:flex;flex-direction:column;gap:6px}.ctl .gear{width:44px;height:40px;min-height:40px;padding:0;font-size:18px}
@@ -573,15 +573,14 @@ function noimg(s,g){const d=el('div',{className:'noimg',title:g.wait?'Getting th
   d.insertAdjacentHTML('afterbegin','<svg width="34" height="25" viewBox="0 0 64 46" aria-hidden="true"><rect x="2" y="2" width="60" height="42" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="47" cy="14" r="5" fill="#ffc629"/><path d="M5 40l17-21 11 13 7-8 18 16z" fill="currentColor"/></svg>');return d}
 function card(s,i,p){
   const g=G.get(s.id)||{};
-  const grip=el('button',{type:'button',className:'grip','aria-label':'Drag stop '+(i+1)+', or use arrow keys'},String(i+1));
-  grip.insertAdjacentHTML('beforeend','<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M2 3h18M2 9h18" stroke="#fff" stroke-width="2.5"/></svg>');
+  /* the stop number (no dragging: stops are moved with ⚙ → ↑ ↓) */
+  const grip=el('span',{className:'grip','aria-label':'Stop '+(i+1)},String(i+1));
   /* Up/down: past the first or last stop of a route, the stop moves into the neighbouring route */
   const k=rix(cur,s),own=stopsOf(cur,cur.routes[k]),pos=own.indexOf(s),R=cur.routes;
   const can=d=>d<0?pos>0||k>0:pos<own.length-1||k<R.length-1;
   const move=d=>{if(!can(d))return;
     change(()=>{if(d<0&&pos===0)s.rt=R[k-1].id;else if(d>0&&pos===own.length-1)s.rt=R[k+1].id;else{const j=i+d;[cur.stops[i],cur.stops[j]]=[cur.stops[j],cur.stops[i]]}norm(cur)});
-    $('stops').querySelector('[data-id="'+s.id+'"] .grip')?.focus()};
-  grip.onkeydown=e=>{const d={ArrowUp:-1,ArrowDown:1}[e.key];if(d){e.preventDefault();move(d)}};
+    };
   const up=(t,d,lab)=>el('button',{type:'button',textContent:t,disabled:!can(d),title:lab,'aria-label':lab,onclick:()=>move(d)});
   const set=(k,v)=>{s[k]=v;save()};
   const f=(lab,node,c='')=>el('label',{className:c},lab,node);
@@ -616,20 +615,7 @@ function card(s,i,p){
       g.img?el('p',{className:'credit'},'Photo: Google Maps'+(g.by?' by ':''),g.by?el('a',{href:/^(https:)?\/\//.test(g.byUrl||'')?g.byUrl.replace(/^\/\//,'https://'):place,target:'_blank',rel:'noopener',textContent:g.by}):''):null)),
     el('div',{className:'body'},
       desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,notes),acts);
-  grip.style.background=rcol(k);li.dataset.id=s.id;drag(grip,li);if(io&&needPhoto(s))io.observe(li);return li}
-function drag(g,li){g.onpointerdown=e=>{if(e.button)return;e.preventDefault();g.focus();g.setPointerCapture(e.pointerId);
-  const list=$('stops'),y0=e.pageY,cards=[...list.querySelectorAll('.stop')],from=cards.indexOf(li),midY=c=>{const r=c.getBoundingClientRect();return r.top+scrollY+r.height/2},mid=cards.map(midY);
-  const heads=[...list.querySelectorAll('.route-head')].map(h=>({rt:h.dataset.rt,y:midY(h)}));let to=from,cy=e.clientY,on=true;li.classList.add('drag');
-  const put=()=>{const y=cy+scrollY;li.style.transform=`translateY(${y-y0}px)`;to=mid.filter((m,j)=>j!==from&&m<y).length;
-    cards.forEach((c,j)=>{if(c!==li)c.style.transform=j>from&&j<=to?'translateY(-24px)':j<from&&j>=to?'translateY(24px)':''})};
-  const roll=()=>{if(!on)return;const s=cy<80?-9:cy>innerHeight-80?9:0;if(s){scrollBy(0,s);put()}requestAnimationFrame(roll)};roll();
-  g.onpointermove=v=>{cy=v.clientY;put()};
-  /* the drop place decides the route: the last route header above the finger */
-  const done=ok=>{on=false;g.onpointermove=g.onpointerup=g.onpointercancel=null;const y=cy+scrollY,s=cur.stops.find(x=>x.id===li.dataset.id);
-    const rt=(heads.filter(h=>h.y<y).at(-1)||heads[0])?.rt;
-    if(ok&&s&&(to!==from||rt!==s.rt))change(()=>{cur.stops.splice(cur.stops.indexOf(s),1);s.rt=rt||s.rt;cur.stops.splice(to,0,s);norm(cur)});
-    else{li.classList.remove('drag');cards.forEach(c=>c.style.transform='')}};
-  g.onpointerup=()=>done(true);g.onpointercancel=()=>done(false)}}
+  grip.style.background=rcol(k);li.dataset.id=s.id;if(io&&needPhoto(s))io.observe(li);return li}
 
 /* Town names (Okutama, Hakone...) from OpenStreetMap's free Nominatim service.
    One lookup per second, as their rules ask. Saved with the stop, so each stop is looked up only once. */
