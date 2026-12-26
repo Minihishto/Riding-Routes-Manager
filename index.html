@@ -72,7 +72,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #ride{padding-block:20px 70px;display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){#ride{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}#side{position:sticky;top:16px;align-self:start}}
 #name{font-size:24px;font-weight:800;border-color:transparent;padding-left:0;background:none}#name:hover,#name:focus{border-color:var(--line);padding-left:10px}
-#mapbox{margin:8px 0 18px}#mapbox h2{font-size:20px;margin-bottom:8px}#tools{margin:12px 0 14px}#meta{margin-top:10px}#orig a{display:inline-block;padding-block:10px}
+#sum{white-space:pre-line}#mapbox{margin:8px 0 18px}#mapbox h2{font-size:20px;margin-bottom:8px}#tools{margin:12px 0 14px}#meta{margin-top:10px}#orig a{display:inline-block;padding-block:10px}
 #stops{list-style:none;margin:0;padding:0}
 .stop{background:var(--panel);border-radius:12px;padding:14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px}
 .stop.drag{position:relative;z-index:5;box-shadow:0 10px 26px #0006;opacity:.96}
@@ -194,9 +194,10 @@ let Store=null;
 /* Google ratings and photos are shown live only, never saved */
 const NOSAVE=['rating','reviews','checked'];
 const clean=r=>{const c=JSON.parse(JSON.stringify(r));(c.stops||[]).forEach(s=>NOSAVE.forEach(k=>delete s[k]));delete c._sheet;delete c.draft;
-  c.areas=areasOf(c);return c};
+  c.areas=areasOf(c);c.prefs=prefsOf(c);return c};
 /* The towns of a trip, in riding order, for showing and for search later */
 const areasOf=r=>[...new Set((r.stops||[]).map(s=>s.area).filter(Boolean))].slice(0,100);
+const prefsOf=r=>[...new Set((r.stops||[]).map(s=>s.pref).filter(Boolean))];
 const DRAFT='Not saved yet. Press Save trip to keep it.';
 const fix=r=>clean({...blank({}),...r});
 const base={},dirty=new Set();let timer=0,busy=false,ready=false;
@@ -250,7 +251,9 @@ function draw(){
 function hop(p){const t=p.d==null?'Distance unknown until Google finds this place':'About '+Math.round(p.d)+' km'+(p.low?'. Fuel: about '+Math.round(p.since)+' km since the last fill, over your range':'');return el('li',{className:'hop'+(p.low?' low':''),textContent:t})}
 function side(P=plan(cur)){
   const n=cur.stops.length;$('desc').disabled=$('rev').disabled=!n;$('opt').disabled=n<4||!cur.stops.every(has);
-  $('sum').textContent=cur.status==='pending'?'No stops yet. Open the short link, copy the long address, and paste it above.':n+(n===1?' stop':' stops')+(P.known&&n>1?', about '+Math.round(P.tot)+' km, arriving about '+clock(P.rows.at(-1).eta):'')+(cur.sample?'. Sample ride, positions approximate':'')+(areasOf(cur).length?'. Areas: '+areasOf(cur).join(', '):'');
+  $('sum').textContent=cur.status==='pending'?'No stops yet. Open the short link, copy the long address, and paste it above.':n+(n===1?' stop':' stops')+(P.known&&n>1?', about '+Math.round(P.tot)+' km, arriving about '+clock(P.rows.at(-1).eta):'')+(cur.sample?'. Sample ride, positions approximate':'')+'.'
+    +(areasOf(cur).length?'\nCities: '+areasOf(cur).join(', '):'')
+    +(prefsOf(cur).length?'\nPrefectures: '+prefsOf(cur).join(', '):'');
   const L=links(cur);
   $('legs').replaceChildren(...(L.length?L.map((l,i)=>{const b=el('button',{type:'button',textContent:'Copy link',onclick:async()=>{try{await navigator.clipboard.writeText(l.u);b.textContent='Copied'}catch{const x=el('input',{value:l.u,readOnly:true});x.setAttribute('aria-label','New link');b.replaceWith(x);x.select()}setTimeout(()=>b.textContent='Copy link',1600)}});
     return el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+': ':'')+short(l.from)+' to '+short(l.to)}),el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),b))}):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})]));
