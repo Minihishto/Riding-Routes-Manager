@@ -1,9 +1,10 @@
 // Riding Routes Manager helper (Cloudflare Worker).
 // Only the owner, signed in with Firebase, can use it.
 // Part 1: open Google Maps short links (maps.app.goo.gl) and return the long address.
-// Part 2 (later): Google photos and stars, with the Google key kept as a Cloudflare Secret.
+// Part 2: Google photos and stars (/place), with the Google key kept as a Cloudflare Secret.
 
 import { googleKeys, verifyIdToken } from './auth.js';
+import { placeInfo } from './places.js';
 
 const SHORT_HOSTS = new Set(['maps.app.goo.gl', 'goo.gl']);
 // Hosts we are willing to follow while opening a short link. Nothing else is ever fetched.
@@ -60,6 +61,7 @@ export default {
       try { return reply({ url: await openShortLink(String(body.url || '')) }, 200, c); }
       catch (e) { return reply({ error: e.message }, 422, c); }
     }
+    if (path === '/place') return reply(await placeInfo(env, body), 200, c);
     return reply({ error: 'not found' }, 404, c);
   },
 };
