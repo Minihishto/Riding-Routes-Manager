@@ -441,7 +441,7 @@ const $=i=>document.getElementById(i);
 
 /* Our Cloudflare Worker (short links now, Google photos later). It holds any secret keys; this page holds none.
    Every call carries your sign-in proof, and the Worker refuses anyone who is not you. */
-const API='';  /* filled in after the Worker is published */
+const API='https://rtm-api.zx-rides.workers.dev';
 if(API)self.rtmApi=async(path,body)=>{const t=await auth.currentUser?.getIdToken();if(!t)throw new Error('not signed in');
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
   try{const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(body),signal:ctl.signal});
