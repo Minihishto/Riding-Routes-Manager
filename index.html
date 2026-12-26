@@ -129,7 +129,13 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #ask p{margin-bottom:18px;font-size:17px;overflow-wrap:anywhere}#ask .row{justify-content:flex-end}#askyes{background:#b3261e;border-color:#b3261e;color:#fff}.route-head .fields{margin-top:8px}.route-head .empty{margin-top:8px}
 /* Lock map position: the map stays at the top of the screen while the stops scroll under it */
 #mapbox{margin:8px 0 6px!important}#legend{margin-bottom:4px}#locklab{min-height:38px;font-size:15px;font-weight:600}
-#wxbar{margin-top:10px;align-items:flex-end}#wxbar label{font-size:14px;font-weight:600;flex:0 1 200px}#wxmsg{flex:1 1 100%}
+/* Weather section, styled like "Time and fuel"; hourly strip scrolls sideways */
+#wxbox{border-top:4px solid var(--sign);padding:14px 0 8px;margin-top:12px}#wxbox h2{font-size:20px;margin-bottom:6px}
+.hours{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}.hours:empty{display:none}
+.hr{flex:none;width:92px;scroll-snap-align:start;background:var(--panel);border-radius:10px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.hr .day{font-size:12px;font-weight:800;color:var(--link)}.hr .tm{font-weight:800}.hr .ic{font-size:24px;line-height:1.2}.hr .tp{font-size:18px;font-weight:800}
+.hr .rn{font-size:12px;color:var(--soft)}.hr .pl{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wxbar{margin-top:4px;align-items:flex-end}#wxbar label{font-size:14px;font-weight:600;flex:0 1 200px}#wxmsg{flex:1 1 100%}
 #mapwrap.locked{position:sticky;top:0;z-index:20;background:var(--bg);padding-bottom:8px;box-shadow:0 8px 12px -10px #0009}
 #mapwrap.locked #osm{height:min(40vh,330px)}#mapwrap.locked #map{height:min(30vh,220px)}
 .stop{scroll-margin-top:calc(var(--mapH,0px) + 12px)}.stop.on{outline:3px solid var(--sun);outline-offset:2px}
@@ -153,7 +159,9 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes"></div></section>
 <!-- Only this part stays at the top when "Lock map position" is ticked -->
 <div id="mapwrap"><label class="check" id="locklab"><input type="checkbox" id="lockmap"> Lock map position</label><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg></div>
+<section id="wxbox"><h2>Weather</h2>
 <div class="row" id="wxbar"><label>Weather for<input type="date" id="wxdate"></label><button type="button" id="wxgo">Show weather</button><span class="small" id="wxmsg" role="status"></span></div>
+<div id="wxstrip" class="hours" aria-label="Weather along the ride, hour by hour"></div></section>
 <p class="small mapnote" style="margin:6px 0 18px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
 <div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" disabled>Undo</button></div>
 <p class="small" id="note" role="status"></p>
@@ -350,7 +358,7 @@ function draw(){
   $('orig').replaceChildren();
   for(const k of ['here','exact','hwy','toll'])$(k).checked=!!cur[k];
   if(document.activeElement!==$('wxdate'))$('wxdate').value=wxPick||(isDay(cur.date)?cur.date:'');
-  const P=plan(cur),items=[];weather(cur,P);if(!cur.routes.some(rt=>rt.id===tab))tab='';
+  const P=plan(cur),items=[];weather(cur,P);strip(P);if(!cur.routes.some(rt=>rt.id===tab))tab='';
   cur.routes.forEach((rt,k)=>{if(tab&&rt.id!==tab)return;items.push(routeHead(rt,k,P));
     cur.stops.forEach((s,i)=>{if(s.rt!==rt.id)return;if(i&&!P.rows[i].fresh)items.push(hop(P.rows[i]));items.push(card(s,i,P.rows[i]))})});
   $('stops').replaceChildren(...items);
@@ -475,7 +483,7 @@ function card(s,i,p){
       onclick:()=>{const o=!openNotes.has(s.id);openNotes[o?'add':'delete'](s.id);draw();if(o)$('o-'+s.id)?.focus()}}),
     el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{openActs.delete(s.id);change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}}));
   const thumb=s.kind==='Route point'?null:g.img?el('a',{className:'thumb',href:place,target:'_blank',rel:'noopener'},el('img',{src:g.img,alt:'Google Maps photo of '+(s.title||short(s.name)),loading:'lazy',onerror:e=>e.target.closest('a').replaceWith(noimg(s,{}))})):noimg(s,g);
-  const li=el('li',{className:'stop'+(openActs.has(s.id)?' open':'')},ctl,el('div',{className:'info'},thumb,el('div',{className:'txt'},title,biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')}),wxText(s)?el('p',{className:'small',textContent:wxText(s)}):null,
+  const li=el('li',{className:'stop'+(openActs.has(s.id)?' open':'')},ctl,el('div',{className:'info'},thumb,el('div',{className:'txt'},title,biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')}),s.kind!=='Route point'&&wxText(s)?el('p',{className:'small',textContent:wxText(s)}):null,
       g.img?el('p',{className:'credit'},'Photo: Google Maps'+(g.by?' by ':''),g.by?el('a',{href:/^(https:)?\/\//.test(g.byUrl||'')?g.byUrl.replace(/^\/\//,'https://'):place,target:'_blank',rel:'noopener',textContent:g.by}):''):null)),
     el('div',{className:'body'},
       desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,notes),acts);
@@ -521,7 +529,7 @@ async function runArea(){if(areaBusy||Date.now()<areaPause)return;areaBusy=true;
 /* Weather from Open-Meteo (free, no key). Looked up when you open a ride, never saved.
    With a date: the weather at each stop for the hour you arrive (forecast up to 16 days ahead, history for past rides).
    Without a date: the weather right now. */
-const WX=new Map();let wxKey='',wxAt=0,wxPick='';  /* wxPick: date chosen in "Weather for", not saved */
+const WX=new Map(),HMAP=new Map();let wxKey='',wxAt=0,wxPick='';  /* wxPick: date chosen in "Weather for", not saved */
 $('wxgo').onclick=()=>{if(!cur)return;const v=$('wxdate').value;wxPick=v;wxKey='';
   $('wxmsg').textContent=v?'':isDay(cur.date)?'':'Weather hidden. Pick a date to see it.';
   if(v&&daysFrom(ymd(new Date()),v)>15)$('wxmsg').textContent='Forecasts only go about 16 days ahead.';draw()};
@@ -542,9 +550,9 @@ function wxWhen(r,P,pick){const rideDay=isDay(r.date)?r.date:'',shift=isDay(pick
   let d=isDay(pick)?pick:rideDay;const rd={};
   r.routes.forEach((rt,k)=>{if(k&&!rt.cont&&isDay(rt.date))d=shift?addDays(rt.date,shift):rt.date;rd[rt.id]=d});
   return r.stops.map((s,i)=>{const b=rd[s.rt],eta=P.rows[i]?.eta;if(!b)return null;const m=eta==null?12*60:eta;
-    return {date:addDays(b,Math.floor(m/1440)),hour:Math.floor((m%1440)/60)}})}
+    return {date:addDays(b,Math.floor(m/1440)),hour:Math.floor((m%1440)/60),min:m%1440,known:eta!=null}})}
 async function weather(r,P){if(!r)return;const today=ymd(new Date()),when=wxWhen(r,P,wxPick),groups={now:[],fc:[],old:[]};
-  r.stops.forEach((s,i)=>{const w=when[i];if(!w||!has(s)||s.kind==='Route point'){WX.delete(s.id);return}
+  r.stops.forEach((s,i)=>{const w=when[i];if(!w||!has(s)){WX.delete(s.id);return}
     const ahead=daysFrom(today,w.date);if(ahead>15){WX.set(s.id,{none:true});return}groups[ahead<-80?'old':'fc'].push({s,w})});
   const key=JSON.stringify(Object.values(groups).map(g=>g.map(x=>[x.s.lat.toFixed(2),x.s.lng.toFixed(2),x.w.date,x.w.hour])));
   if(key===wxKey&&Date.now()-wxAt<30*60000)return;wxKey=key;wxAt=Date.now();
@@ -552,6 +560,9 @@ async function weather(r,P){if(!r)return;const today=ymd(new Date()),when=wxWhen
     const pts=[...new Set(list.map(x=>x.s.lat.toFixed(2)+','+x.s.lng.toFixed(2)))].slice(0,100),dates=list.map(x=>x.w.date).filter(Boolean).sort();
     const url=base+'?latitude='+pts.map(p=>p.split(',')[0]).join(',')+'&longitude='+pts.map(p=>p.split(',')[1]).join(',')+'&timezone=auto'+extra+(dates.length?'&start_date='+dates[0]+'&end_date='+dates.at(-1):'');
     const res=await fetch(url);if(!res.ok)throw new Error('weather '+res.status);let j=await res.json();if(!Array.isArray(j))j=[j];
+    /* keep every hour for each place, for the hourly strip */
+    j.forEach((o,n)=>{if(!o?.hourly)return;const m=HMAP.get(pts[n])||new Map();
+      o.hourly.time.forEach((tm,h)=>m.set(tm,{t:o.hourly.temperature_2m[h],code:o.hourly.weather_code[h],pop:o.hourly.precipitation_probability?.[h]}));HMAP.set(pts[n],m)});
     for(const {s,w} of list){const n=pts.indexOf(s.lat.toFixed(2)+','+s.lng.toFixed(2)),o=j[n];if(!o)continue;
       if(w.now&&o.current)WX.set(s.id,{t:o.current.temperature_2m,code:o.current.weather_code,now:true});
       else if(o.hourly){const h=o.hourly.time.indexOf(w.date+'T'+String(w.hour).padStart(2,'0')+':00');
@@ -562,6 +573,26 @@ async function weather(r,P){if(!r)return;const today=ymd(new Date()),when=wxWhen
     get(groups.old,'https://archive-api.open-meteo.com/v1/archive','&hourly=temperature_2m,weather_code')])}
   catch{wxKey=''}  /* offline: try again next time */
   if(cur===r){const f=document.activeElement;if($('ride').contains(f)&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))f.addEventListener('blur',()=>setTimeout(draw),{once:true});else draw()}}
+/* Hourly strip: for every full hour from departure to arrival, the weather where you are (or the stop you are riding towards).
+   Overnight gaps between separate routes are skipped. */
+function wxHours(r,P){const when=wxWhen(r,P,wxPick),idx=r.stops.map((s,i)=>i).filter(i=>when[i]&&has(r.stops[i]));if(!idx.length)return [];
+  const d0=idx.map(i=>when[i].date).sort()[0],abs=i=>daysFrom(d0,when[i].date)*1440+when[i].min,seg=[];
+  idx.forEach((i,n)=>{const s=r.stops[i],a=abs(i),stay=+s.stay||0;
+    if(n===0||P.rows[i].fresh)seg.push({from:Math.floor(a/60)*60,to:a+1,i});      /* the departure hour */
+    if(stay)seg.push({from:a,to:a+stay,i});
+    const j=idx[n+1];if(j!=null&&!P.rows[j].fresh)seg.push({from:a+stay,to:abs(j),i:j});else seg.push({from:Math.floor(a/60)*60,to:a+1,i})});  /* riding towards the next stop; or the arrival hour */
+  const out=new Map();
+  for(const g of seg)for(let h=Math.ceil(g.from/60);h*60<g.to;h++){if(out.has(h))continue;const s=r.stops[g.i];
+    const day=addDays(d0,Math.floor(h/24)),tm=day+'T'+String(h%24).padStart(2,'0')+':00',w=HMAP.get(s.lat.toFixed(2)+','+s.lng.toFixed(2))?.get(tm);
+    if(w&&typeof w.t==='number')out.set(h,{h,day,w,place:s.area||label(s)})}
+  return [...out.values()].sort((a,b)=>a.h-b.h).slice(0,72)}
+function strip(P){const L=cur?wxHours(cur,P):[];let lastDay='';
+  $('wxstrip').replaceChildren(...L.map(x=>{const [e,lab]=WMO[x.w.code]||['🌡',''],newDay=x.day!==lastDay;lastDay=x.day;
+    return el('div',{className:'hr',title:lab+(x.place?' near '+x.place:'')},
+      el('span',{className:'day',textContent:newDay?day(x.day).replace(/ \d{4}$/,''):' '}),
+      el('span',{className:'tm',textContent:String(x.h%24).padStart(2,'0')+':00'}),el('span',{className:'ic',textContent:e,'aria-label':lab}),
+      el('span',{className:'tp',textContent:Math.round(x.w.t)+'°'}),el('span',{className:'rn',textContent:typeof x.w.pop==='number'?'☔ '+x.w.pop+'%':' '}),
+      el('span',{className:'pl',textContent:x.place||''}))}))}
 const wxText=s=>{const w=WX.get(s.id);if(!w)return '';if(w.none)return '🌡 No forecast yet (more than 16 days ahead)';if(typeof w.t!=='number')return '';
   const [e,lab]=WMO[w.code]||['🌡',''];return e+' '+Math.round(w.t)+'°C'+(lab?', '+lab:'')+(typeof w.pop==='number'&&w.pop>0?', '+w.pop+'% chance of rain':'')+(w.now?' (now)':w.past?' (that day)':'')};
 
