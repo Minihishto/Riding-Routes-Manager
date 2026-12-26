@@ -54,6 +54,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #trips tbody tr{cursor:pointer}#trips tbody tr:hover{background:var(--panel)}
 #trips td button{border:0;background:none;padding:8px 0;text-align:left;justify-content:flex-start;color:var(--link);text-decoration:underline;text-underline-offset:3px;font-weight:800}
 #trips .date{white-space:nowrap}@media(max-width:600px){#trips td,#trips th{padding-inline:5px}#trips table{font-size:14px}#trips .date{white-space:normal;width:78px}}
+#filt{margin-bottom:14px;align-items:flex-end}#filt label{flex:1 1 160px;font-size:14px;font-weight:600}#fcount{flex:1 0 100%}
 #empty{padding-block:28px 60px}#empty svg{display:block;width:100%;height:auto;border-radius:12px}
 #empty p{margin:18px 0 14px;max-width:60ch}
 </style>
@@ -61,7 +62,9 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <div class="wrap small" id="sync" role="status"></div>
 <p id="wait" class="wrap" style="padding-block:28px">Opening your trips</p>
 <section id="signin" class="wrap" style="padding-block:28px" hidden><p style="margin-bottom:14px">Sign in to see your trips. Only your Google account can open them.</p><button class="go" id="gin">Sign in with Google</button><p id="ginmsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere"></p></section>
-<main id="trips" class="wrap" hidden><h2>My trips</h2><table><thead><tr><th>Date</th><th>Trip</th><th>Riders</th><th class="num">Stops</th></tr></thead><tbody id="list"></tbody></table></main>
+<main id="trips" class="wrap" hidden><h2>My trips</h2>
+<div class="row" id="filt"><label>Prefecture<select id="fpref"></select></label><label>City<select id="fcity"></select></label><span class="small" id="fcount"></span></div>
+<table><thead><tr><th>Date</th><th>Trip</th><th>Riders</th><th class="num">Stops</th></tr></thead><tbody id="list"></tbody></table></main>
 <main id="empty" class="wrap" hidden>
 <svg viewBox="0 0 1000 380" role="img" aria-label="A mountain road winding toward a lake at dawn"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8fc3ee"/><stop offset="1" stop-color="#ffe2a6"/></linearGradient></defs><path fill="url(#s)" d="M0 0h1000v380H0z"/><circle cx="730" cy="150" r="42" fill="#ffc629"/><path fill="#8fa9cf" d="M0 210C90 170 150 110 230 130s110 60 190 20 130-70 210-10 150 60 220 20 100-10 150 10v210H0z"/><path fill="#4f73ab" d="M0 250c120-60 200-20 300-40s180-50 290 0 230 30 410-20v190H0z"/><path fill="#bfe0f2" d="M560 258c120-22 300-24 440-8v40c-160 14-330 6-440-32z"/><path fill="#173f7d" d="M0 300c180-70 330-50 480-20s330 40 520 10v90H0z"/><path fill="none" stroke="#26344f" stroke-width="44" d="M330 400c40-60 250-20 250-62S330 318 350 286s150-10 170-30"/><path fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="16 13" d="M330 400c40-60 250-20 250-62S330 318 350 286s150-10 170-30"/><path d="M845 380V205" stroke="#dfe5ee" stroke-width="10"/><path fill="#ffc629" stroke="#1c1600" stroke-width="5" d="m845 118 58 58-58 58-58-58z"/><path fill="none" stroke="#1c1600" stroke-width="9" d="M838 208c0-20 20-18 20-34s-20-14-14-34"/></svg>
 <p>Paste a route link above. Your stops appear here as cards you can drag into a new order, then you get a new Google Maps link.</p>
@@ -214,7 +217,7 @@ async function flush(){if(busy||!dirty.size)return;busy=true;let bad='';
     catch(e){dirty.add(id);bad=e.message||'no connection'}}
   busy=false;if(bad){sync('Not saved yet: '+bad+'. Trying again.');timer=setTimeout(flush,8000)}else if(dirty.size)timer=setTimeout(flush,300);else sync('Saved '+Store.where)}
 async function pull(given){if(!ready||busy||dirty.size||typing())return;
-  try{const a=given?{rides:given}:await Store.load();if(busy||dirty.size||typing())return;const id=cur?.id,was=JSON.stringify(cur);rides=a.rides.map(fix);for(const k in base)delete base[k];rides.forEach(r=>base[r.id]=r.updatedAt);order();
+  try{const a=given?{rides:given}:await Store.load();if(busy||dirty.size||typing())return;const id=cur?.id,was=JSON.stringify(cur);rides=a.rides.map(fix);for(const k in base)delete base[k];rides.forEach(r=>base[r.id]=r.updatedAt);order();rides.forEach(needArea);
     if(cur?.draft){draw();return}
     const n=id&&rides.find(r=>r.id===id)||null;if(id&&!n){open(null);msg('That trip was deleted on another device.');return}if(n&&JSON.stringify(n)!==was)open(n);else{cur=n;draw()}}catch{}}
 const order=()=>rides.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
@@ -233,7 +236,17 @@ const blank=o=>({id:uid(),name:'New ride',stops:[],t0:'08:00',kmh:40,tank:250,ca
 const short=n=>xy(n)?'Map point':n.replace(/^日本[、,]?\s*(〒[\d-]+\s*)?/,'').split(/[,、]/)[0].trim().slice(0,40);
 
 const day=d=>{const m=/^(\d{4})-(\d\d?)-(\d\d?)$/.exec(d||'');return m?new Date(m[1],m[2]-1,m[3]).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):d||'No date'};
-function table(){order();$('list').replaceChildren(...rides.map(r=>el('tr',{onclick:()=>{msg();open(r)}},el('td',{className:'date'+(r.date?'':' small'),textContent:day(r.date)}),el('td',{},el('button',{type:'button',textContent:r.name}),areasOf(r).length?el('div',{className:'small',textContent:areasOf(r).join(', ')}):null),el('td',{textContent:r.riders||''}),el('td',{className:'num',textContent:r.stops.length}))))}
+/* Filter the trips by prefecture and city */
+const opts=(sel,label,list,keep)=>{sel.replaceChildren(el('option',{value:'',textContent:label}),...list.map(v=>el('option',{value:v,textContent:v})));sel.value=list.includes(keep)?keep:''};
+function filters(){const P=$('fpref').value,C=$('fcity').value,stops=rides.flatMap(r=>r.stops),abc=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y));
+  opts($('fpref'),'All prefectures',abc(stops.map(s=>s.pref)),P);
+  opts($('fcity'),'All cities',abc(stops.filter(s=>!$('fpref').value||s.pref===$('fpref').value).map(s=>s.area)),C);
+  const p=$('fpref').value,c=$('fcity').value;
+  return r=>r.stops.some(s=>(!p||s.pref===p)&&(!c||s.area===c))||(!p&&!c)}
+$('fpref').onchange=$('fcity').onchange=()=>table();
+function table(){order();const ok=filters(),shown=rides.filter(ok);
+  $('fcount').textContent=shown.length===rides.length?'':shown.length+' of '+rides.length+' trips';
+  $('list').replaceChildren(...shown.map(r=>el('tr',{onclick:()=>{msg();open(r)}},el('td',{className:'date'+(r.date?'':' small'),textContent:day(r.date)}),el('td',{},el('button',{type:'button',textContent:r.name}),areasOf(r).length?el('div',{className:'small',textContent:areasOf(r).join(', ')}):null),el('td',{textContent:r.riders||''}),el('td',{className:'num',textContent:r.stops.length}))))}
 /* drawing */
 function draw(){
   cur?.stops.forEach(s=>hold(s,G.get(s.id)));
@@ -312,7 +325,8 @@ const areaQ=[];let areaBusy=false,areaPause=0;
 const NOMI='https://nominatim.openstreetmap.org/';
 function areaFrom(a={}){const pref=a.province?a.province.replace(/ Prefecture$/,''):a['ISO3166-2-lvl4']==='JP-13'?'Tokyo':a.state||'';
   return {area:a.village||a.town||a.city||a.municipality||a.county||pref||'',pref}}
-function needArea(r){if(!r)return;for(const s of r.stops)if(s.area===undefined&&!areaQ.some(q=>q.s===s))areaQ.push({r,s});runArea()}
+function needArea(r){if(!r)return;const add=r.stops.filter(s=>s.area===undefined&&!areaQ.some(q=>q.s===s)).map(s=>({r,s}));
+  if(r===cur)areaQ.unshift(...add);else areaQ.push(...add);runArea()}  /* the open trip goes first */
 async function runArea(){if(areaBusy||Date.now()<areaPause)return;areaBusy=true;
   try{while(areaQ.length){const {r,s}=areaQ[0];
     if(s.area!==undefined||!(r===cur||rides.includes(r))||!r.stops.includes(s)){areaQ.shift();continue}
@@ -325,6 +339,7 @@ async function runArea(){if(areaBusy||Date.now()<areaPause)return;areaBusy=true;
     const lastOne=!areaQ.some(q=>q.r===r);
     if(lastOne&&rides.includes(r))save(r);  /* one save per trip, after all its towns are found */
     if(r===cur&&lastOne){const f=document.activeElement;if($('ride').contains(f)&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))f.addEventListener('blur',()=>setTimeout(draw),{once:true});else draw()}
+    else if(!cur&&lastOne&&document.activeElement?.tagName!=='SELECT')table();  /* refresh the list and filters */
     await new Promise(ok=>setTimeout(ok,1100))}}
   finally{areaBusy=false}}
 
@@ -387,7 +402,8 @@ const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 /* Called by the Firebase script after you sign in */
 self.rtmStart=async(store,u)=>{Store=store;
   try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$('wait').hidden=true;$('load').hidden=false;
-    showUse();open(location.hash==='#trip'?last():null);Store.watch(list=>pull(list))}
+    showUse();open(location.hash==='#trip'?last():null);Store.watch(list=>pull(list));
+    rides.forEach(needArea)}  /* older trips get their towns in the background, for the filters */
   catch(e){Store=null;$('wait').hidden=true;$('signin').hidden=false;
     /* Any account other than the owner's: the database refuses it, so say so and sign it out */
     if(e.code==='permission-denied'){$('ginmsg').textContent='This app is private. The account '+(u.email||'you used')+' is not allowed, so it was signed out.';return 'denied'}
