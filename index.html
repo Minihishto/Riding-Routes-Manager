@@ -271,11 +271,11 @@ const rname=(r,rt)=>rt.name||autoName(stopsOf(r,rt));
 const newRoute=(o={})=>({id:uid(),name:'',source:'',cont:true,date:'',t0:'',dir:'go',...o});
 /* Departure or return */
 const DIR={go:'Departure ➡',back:'Return ⬅'},arrow=rt=>rt.dir==='back'?'⬅':'➡';
-function norm(r){if(!Array.isArray(r.routes)||!r.routes.length)r.routes=[newRoute({id:'r0',source:r.source||''})];
+function norm(r){if(!Array.isArray(r.routes)||(!r.routes.length&&r.stops.length))r.routes=[newRoute({id:'r0',source:r.source||''})];  /* a ride may have no routes */
   r.routes.forEach(rt=>{if(rt.dir!=='back')rt.dir='go'});
   /* repair saved stops whose address is only quote marks (e.g. ''): use the map position instead */
   (r.stops||[]).forEach(s=>{if(!usable(unq(s.name))&&has(s))s.name=s.lat.toFixed(6)+', '+s.lng.toFixed(6);else if(usable(unq(s.name))&&unq(s.name)!==s.name)s.name=unq(s.name)});
-  const at=new Map(r.routes.map((x,i)=>[x.id,i]));r.stops.forEach(s=>{if(!at.has(s.rt))s.rt=r.routes[0].id});
+  const at=new Map(r.routes.map((x,i)=>[x.id,i]));r.stops.forEach(s=>{if(!at.has(s.rt))s.rt=r.routes[0]?.id});
   r.stops=r.stops.map((s,i)=>[at.get(s.rt),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);return r}
 function setRoute(r,rt,S){const i=r.stops.findIndex(s=>s.rt===rt.id);r.stops=r.stops.filter(s=>s.rt!==rt.id);r.stops.splice(i<0?r.stops.length:i,0,...S);norm(r)}
 function plan(r){const R=new Map(r.routes.map((x,i)=>[x.id,{x,i}])),mins=v=>{const [h,m]=(v||'08:00').split(':').map(Number);return h*60+m};
@@ -387,6 +387,7 @@ function draw(){
   const P=plan(cur),items=[];weather(cur,P);strip(P);if(!cur.routes.some(rt=>rt.id===tab))tab='';
   cur.routes.forEach((rt,k)=>{if(tab&&rt.id!==tab)return;items.push(routeHead(rt,k,P));
     cur.stops.forEach((s,i)=>{if(s.rt!==rt.id)return;if(i&&!P.rows[i].fresh)items.push(hop(P.rows[i]));items.push(card(s,i,P.rows[i]))})});
+  if(!cur.routes.length)items.push(el('li',{className:'route-head'},el('p',{textContent:'This ride has no routes yet. Press + Add route to add one.'})));
   $('stops').replaceChildren(...items);
   side(P)}
 const isGoogle=u=>/^https:\/\/([\w-]+\.)*(google\.[a-z.]+|goo\.gl)\//.test(u||'');
@@ -397,9 +398,9 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,idx=cur.stops.ma
   const name=el('input',{className:'rname',value:rt.name,placeholder:autoName(S),'aria-label':'Route '+(k+1)+' name',maxLength:120,oninput:e=>{rt.name=e.target.value.trim();save()},onchange:()=>side()});
   /* Remove: asks in a popup first if the route has stops */
   const rm=btn('Remove route',async()=>{
-    if(S.length&&!await ask('Remove the route "'+rname(cur,rt)+'" and its '+S.length+(S.length===1?' stop':' stops')+'? You can bring it back with Undo.','Remove route'))return;
+    if(S.length&&!await ask('Remove the route "'+rname(cur,rt)+'" and its '+S.length+(S.length===1?' stop':' stops')+'?'+(R.length===1?' It is the only route; the ride stays and you can add a new route later.':'')+' You can bring it back with Undo.','Remove route'))return;
     const i=cur.routes.findIndex(x=>x.id===rt.id);if(i<0)return;
-    change(()=>{cur.stops=cur.stops.filter(s=>s.rt!==rt.id);cur.routes.splice(i,1)});say('Route removed. Press Undo to bring it back.')},{hidden:R.length<2});
+    change(()=>{cur.stops=cur.stops.filter(s=>s.rt!==rt.id);cur.routes.splice(i,1)});say('Route removed. Press Undo to bring it back.')});
   const head=el('li',{className:'route-head'},
     el('div',{className:'row',style:'margin-top:0'},name,
       el('label',{className:'dir'},el('select',{'aria-label':'Departure or return',onchange:e=>change(()=>rt.dir=e.target.value)},
@@ -425,7 +426,7 @@ function side(P=plan(cur)){
   /* One set of Google Maps links per route; long routes are split into parts */
   const leg=(l,i,L)=>{const b=el('button',{type:'button',textContent:'Copy link',onclick:async()=>{try{await navigator.clipboard.writeText(l.u);b.textContent='Copied'}catch{const x=el('input',{value:l.u,readOnly:true});x.setAttribute('aria-label','New link');b.replaceWith(x);x.select()}setTimeout(()=>b.textContent='Copy link',1600)}});
     return el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+': ':'')+short(l.from)+' to '+short(l.to)}),el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),b))};
-  $('legs').replaceChildren(...cur.routes.flatMap((rt,k)=>{const L=links({...cur,stops:stopsOf(cur,rt),here:k===0&&cur.here});
+  $('legs').replaceChildren(...(nr?[]:[el('p',{className:'small',textContent:'Add a route to get Google Maps links.'})]),...cur.routes.flatMap((rt,k)=>{const L=links({...cur,stops:stopsOf(cur,rt),here:k===0&&cur.here});
     const h=nr>1?el('h3',{className:'lgh',textContent:DIR[rt.dir]+' · '+rname(cur,rt)}):null;if(h)h.style.setProperty('--rc',rcol(k));
     return [h,...(L.length?L.map(leg):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})])]}));
   /* Route tabs: All routes, Route 1, Route 2... A tab shows only that route on the map and in the list. */
@@ -695,7 +696,7 @@ $('name').oninput=e=>{cur.name=e.target.value||'Untitled ride';save()};
 $('date').onchange=e=>{cur.date=e.target.value;save();draw()};
 $('riders').oninput=e=>{cur.riders=e.target.value.slice(0,300);save()};
 $('undo').onclick=()=>{if(!undo.length)return;const u=JSON.parse(undo.pop());cur.stops=u.stops;cur.routes=u.routes;norm(cur);$('undo').hidden=!undo.length;save();draw()};
-$('add').onsubmit=e=>{e.preventDefault();const v=$('newstop').value.trim();if(!v)return;const p=/^https?:/.test(v)?parse(v):null;if(/^https?:/.test(v)&&!p){say('Paste a long Google Maps link, or type the name.');return}const rt=cur.routes.at(-1),add=p?p.stops:[mk(v)];add.forEach(s=>s.rt=rt.id);change(()=>{cur.stops.push(...add);norm(cur)});$('newstop').value='';google_(cur)};
+$('add').onsubmit=e=>{e.preventDefault();const v=$('newstop').value.trim();if(!v)return;const p=/^https?:/.test(v)?parse(v):null;if(/^https?:/.test(v)&&!p){say('Paste a long Google Maps link, or type the name.');return}if(!cur.routes.length)cur.routes.push(newRoute());const rt=cur.routes.at(-1),add=p?p.stops:[mk(v)];add.forEach(s=>s.rt=rt.id);change(()=>{cur.stops.push(...add);norm(cur)});$('newstop').value='';google_(cur)};
 for(const k of ['here','exact','hwy','toll'])$(k).onchange=e=>{cur[k]=e.target.checked;save();side()};
 for(const k of ['t0','kmh','tank','cap'])$(k).onchange=e=>{cur[k]=k==='t0'?e.target.value||'08:00':Math.max(1,+e.target.value||0);save();draw()};
 const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
