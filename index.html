@@ -32,14 +32,16 @@ button:disabled{opacity:.45;cursor:default}
 </head>
 <body>
 <style>
-header{background:var(--sign);color:#fff;padding-block:24px}
-header h1{font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:800;display:flex;align-items:center;gap:14px}header .logo{width:clamp(44px,8vw,56px);height:auto;border-radius:12px;box-shadow:0 2px 8px #0006}
+header{background:var(--sign);color:#fff;padding-block:12px}
+header h1{font-size:clamp(28px,5vw,38px);line-height:1.05;font-weight:800;display:flex;align-items:center;gap:14px}header .bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header .out{flex:none;width:44px;height:44px;padding:0;border-radius:10px;background:transparent;border:2px solid #ffffff99;color:#fff}header .out:hover{background:#ffffff22}
+header .logo{width:clamp(38px,7vw,48px);height:auto;border-radius:12px;box-shadow:0 2px 8px #0006}
 header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-bottom:40px}#gset{max-width:520px}#gset summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;color:var(--link)}#gset summary::before{content:'⚙';margin-right:8px}#gset[open]{background:var(--panel);border-radius:12px;padding:6px 14px 14px}#gset p{font-size:15px;max-width:70ch;margin-top:6px}header #link{flex:1 1 260px;background:#fff;color:#0d1c38;border:0}
 #msg{margin-top:12px;padding:12px 14px;border-radius:8px;background:#fff;color:#0d1c38}
 #msg a{color:#1450a8;overflow-wrap:anywhere}#msg ol,#newmsg ol,#routemsg ol{margin:6px 0 0;padding-left:20px}
 </style>
 <header><div class="wrap">
-<h1><img src="icons/icon-192.png" alt="" class="logo" width="56" height="56">Road Book</h1>
+<div class="bar"><h1><img src="icons/icon-192.png" alt="" class="logo" width="56" height="56">Road Book</h1><button type="button" id="out" class="out" title="Sign out" aria-label="Sign out" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg></button></div>
 <div id="msg" role="status" hidden></div>
 </div></header>
 
@@ -81,7 +83,7 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 </main>
 <div id="acct" class="wrap" hidden><details id="gset"><summary>Settings</summary>
 <p id="keep">Your rides are saved in your private Firebase database, so they appear on every device where you sign in.</p>
-<div class="row" style="margin-top:8px"><span id="who"></span><button type="button" id="out" hidden>Sign out</button></div>
+<div class="row" style="margin-top:8px"><span id="who"></span></div>
 <p>Google photos and live stars will come later.</p>
 <p id="use" style="margin-top:10px" hidden></p>
 </details></div>
@@ -402,7 +404,7 @@ function draw(){
   $('shelf').hidden=$('ride').hidden=!cur||addRoute||copyRide;$('routepage').hidden=!cur||!addRoute;$('copypage').hidden=!cur||!copyRide;
   if(cur&&copyRide){$('cptext').textContent='Makes a new ride with the same routes and stops as "'+cur.name+'". The original is not changed.';return}$('newpage').hidden=!ready||!!cur||!newRide;
   if(cur&&addRoute){$('rptitle').textContent='Add a route to '+cur.name;return}
-  $('trips').hidden=!!cur||!ready||newRide||!rides.length;$('acct').hidden=!!cur||!ready||newRide;$('empty').hidden=!!cur||!ready||newRide||!!rides.length;
+  $('trips').hidden=!!cur||!ready||newRide||!rides.length;$('acct').hidden=!!cur||!ready||newRide;$('out').hidden=!!cur||!ready||newRide;$('empty').hidden=!!cur||!ready||newRide||!!rides.length;
   if(!cur){table();return}
   needArea(cur);
   $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete';
