@@ -357,7 +357,7 @@ function side(P=plan(cur)){
     return [h,...(L.length?L.map(leg):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})])]}));
   /* Route tabs: All routes, Route 1, Route 2... A tab shows only that route on the map and in the list. */
   const tb=(id,lab,k,title)=>{const b=el('button',{type:'button',role:'tab','aria-selected':String(tab===id),title,onclick:()=>{tab=id;draw()}},k==null?null:el('i'),lab);if(k!=null)b.style.setProperty('--rc',rcol(k));return b};
-  $('legend').replaceChildren(...(nr>1?[tb('','All routes',null,'Show the whole ride'),...cur.routes.map((rt,k)=>tb(rt.id,'Route '+(k+1),k,rname(cur,rt)))]:[]));
+  $('legend').replaceChildren(...(nr?[tb('','All routes',null,'Show the whole ride'),...cur.routes.map((rt,k)=>tb(rt.id,'Route '+(k+1),k,rname(cur,rt)))]:[]));
   map()}
 let osm=null,pins=null,seen='';
 function roadMap(){const M=window.L;if(!M||!cur)return false;const a=cur.stops.map((s,i)=>({s,i})).filter(x=>has(x.s)&&(!tab||x.s.rt===tab));$('osm').hidden=!a.length;$('map').style.display=a.length?'none':'';if(!a.length)return false;if(!$('osm').clientWidth)return true;
