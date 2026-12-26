@@ -38,7 +38,8 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <form class="row" id="load"><input id="link" aria-label="Google Maps link" placeholder="Paste a Google Maps route link" autocomplete="off"><button class="go" id="go">Show my stops</button></form>
 <div id="msg" role="status" hidden></div>
 <details id="gset"><summary>Settings</summary>
-<p id="keep">Your trips are saved in this browser only, for now.</p>
+<p id="keep">Your trips are saved in your private Firebase database, so they appear on every device where you sign in.</p>
+<div class="row" style="margin-top:8px"><span id="who"></span><button type="button" id="out" hidden>Sign out</button></div>
 <p>Google photos and live stars will come later.</p>
 <p id="use" style="margin-top:10px" hidden></p>
 </details>
@@ -59,6 +60,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <div id="shelf" hidden><div class="wrap"><button id="back">← All trips</button><button id="del">Delete trip</button></div></div>
 <div class="wrap small" id="sync" role="status"></div>
 <p id="wait" class="wrap" style="padding-block:28px">Opening your trips</p>
+<section id="signin" class="wrap" style="padding-block:28px" hidden><p style="margin-bottom:14px">Sign in to see your trips. Only your Google account can open them.</p><button class="go" id="gin">Sign in with Google</button><p id="ginmsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere"></p></section>
 <main id="trips" class="wrap" hidden><h2>My trips</h2><table><thead><tr><th>Date</th><th>Trip</th><th>Riders</th><th class="num">Stops</th></tr></thead><tbody id="list"></tbody></table></main>
 <main id="empty" class="wrap" hidden>
 <svg viewBox="0 0 1000 380" role="img" aria-label="A mountain road winding toward a lake at dawn"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8fc3ee"/><stop offset="1" stop-color="#ffe2a6"/></linearGradient></defs><path fill="url(#s)" d="M0 0h1000v380H0z"/><circle cx="730" cy="150" r="42" fill="#ffc629"/><path fill="#8fa9cf" d="M0 210C90 170 150 110 230 130s110 60 190 20 130-70 210-10 150 60 220 20 100-10 150 10v210H0z"/><path fill="#4f73ab" d="M0 250c120-60 200-20 300-40s180-50 290 0 230 30 410-20v190H0z"/><path fill="#bfe0f2" d="M560 258c120-22 300-24 440-8v40c-160 14-330 6-440-32z"/><path fill="#173f7d" d="M0 300c180-70 330-50 480-20s330 40 520 10v90H0z"/><path fill="none" stroke="#26344f" stroke-width="44" d="M330 400c40-60 250-20 250-62S330 318 350 286s150-10 170-30"/><path fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="16 13" d="M330 400c40-60 250-20 250-62S330 318 350 286s150-10 170-30"/><path d="M845 380V205" stroke="#dfe5ee" stroke-width="10"/><path fill="#ffc629" stroke="#1c1600" stroke-width="5" d="m845 118 58 58-58 58-58-58z"/><path fill="none" stroke="#1c1600" stroke-width="9" d="M838 208c0-20 20-18 20-34s-20-14-14-34"/></svg>
@@ -96,7 +98,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 </style>
 <main id="ride" class="wrap" hidden>
 <div>
-<input id="name" aria-label="Trip name">
+<input id="name" aria-label="Trip name" maxlength="200">
 <p class="small" id="sum"></p>
 <div class="fields" id="meta"><label>Trip date<input type="date" id="date"></label><label>Riders<input id="riders" placeholder="Names, separated by commas" autocomplete="off"></label></div>
 <p class="small" id="orig"></p>
@@ -120,7 +122,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-{
+(()=>{ /* private box: keeps names like "open" from replacing the browser's own */
 const $=i=>document.getElementById(i),KINDS=['Stop','Fuel','Food','Coffee','View','Onsen','Shrine or temple','Hotel','Route point'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a.includes('-')?e.setAttribute(a,p[a]):e[a]=p[a];e.append(...k.filter(x=>x!=null));return e};
@@ -186,19 +188,9 @@ function shortest(S){const idx=S.map((_,i)=>i),L=o=>o.reduce((a,x,i)=>i?a+km(S[o
   for(let g=true;g;){g=false;for(let i=1;i<o.length-2;i++)for(let j=i+1;j<o.length-1;j++){const n=[...o.slice(0,i),...o.slice(i,j+1).reverse(),...o.slice(j+1)];if(L(n)<L(o)-.001){o=n;g=true}}}
   return o.map(i=>S[i])}
 
-/* storage: one small "store". Step 1 keeps trips in this browser; Firebase will replace it later with the same four calls. */
-const Store=(()=>{const K='rtm-trips-v1';
-  const read=()=>{try{const a=JSON.parse(localStorage.getItem(K)||'[]');return Array.isArray(a)?a:[]}catch{return []}};
-  const write=a=>localStorage.setItem(K,JSON.stringify(a));
-  return {where:'in this browser',
-    async load(){return {rides:read()}},
-    /* base = the version this device last saw. If the saved copy is different, another tab or device changed it. */
-    async save(r,base){const a=read(),i=a.findIndex(x=>x.id===r.id);
-      if(base&&i<0)return {gone:true};
-      if(i>=0&&(a[i].updatedAt||0)!==base)return {conflict:a[i]};
-      if(i>=0)a[i]=r;else a.push(r);write(a);return {ok:true}},
-    async remove(id){write(read().filter(x=>x.id!==id))},
-    watch(f){addEventListener('storage',e=>{if(e.key===K)f()})}}})();
+/* storage: the Firebase script at the bottom hands over a "store" with load, save, remove and watch after you sign in.
+   save(trip, base): base = the version this device last saw. If the saved copy is different, another device changed it. */
+let Store=null;
 /* Google ratings and photos are shown live only, never saved */
 const NOSAVE=['rating','reviews','checked'];
 const clean=r=>{const c=JSON.parse(JSON.stringify(r));(c.stops||[]).forEach(s=>NOSAVE.forEach(k=>delete s[k]));delete c._sheet;return c};
@@ -216,12 +208,11 @@ async function flush(){if(busy||!dirty.size)return;busy=true;let bad='';
       else if(a.conflict){const n=fix(a.conflict);base[id]=n.updatedAt;dirty.delete(id);rides[rides.indexOf(r)]=n;if(cur===r)open(n);msg('This trip was changed on another device, so the newer version was loaded. Please make your last change again.')}}
     catch(e){dirty.add(id);bad=e.message||'no connection'}}
   busy=false;if(bad){sync('Not saved yet: '+bad+'. Trying again.');timer=setTimeout(flush,8000)}else if(dirty.size)timer=setTimeout(flush,300);else sync('Saved '+Store.where)}
-async function pull(){if(!ready||busy||dirty.size||typing())return;
-  try{const a=await Store.load();if(busy||dirty.size||typing())return;const id=cur?.id,was=JSON.stringify(cur);rides=a.rides.map(fix);for(const k in base)delete base[k];rides.forEach(r=>base[r.id]=r.updatedAt);order();
+async function pull(given){if(!ready||busy||dirty.size||typing())return;
+  try{const a=given?{rides:given}:await Store.load();if(busy||dirty.size||typing())return;const id=cur?.id,was=JSON.stringify(cur);rides=a.rides.map(fix);for(const k in base)delete base[k];rides.forEach(r=>base[r.id]=r.updatedAt);order();
     const n=id&&rides.find(r=>r.id===id)||null;if(id&&!n){open(null);msg('That trip was deleted on another device.');return}if(n&&JSON.stringify(n)!==was)open(n);else{cur=n;draw()}}catch{}}
 const order=()=>rides.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
-addEventListener('visibilitychange',()=>document.visibilityState==='visible'?pull():flush());
-Store.watch(()=>pull());
+addEventListener('visibilitychange',()=>{if(!Store)return;document.visibilityState==='visible'?pull():flush()});
 addEventListener('beforeunload',e=>{if(dirty.size||busy){flush();e.preventDefault()}});
 const snap=()=>{undo.push(JSON.stringify(cur.stops));if(undo.length>30)undo.shift();$('undo').disabled=false};
 const change=f=>{snap();f();save();draw()};
@@ -356,11 +347,62 @@ for(const k of ['t0','kmh','tank','cap'])$(k).onchange=e=>{cur[k]=k==='t0'?e.tar
 const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 
 /* start */
-(async()=>{try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$("wait").hidden=true;
-  showUse();open(location.hash==="#trip"?last():null)}
-catch(e){$("wait").textContent="Your trips could not be opened: "+(e.message||"no connection")+". Reload the page to try again."}})();
+/* Called by the Firebase script after you sign in */
+self.rtmStart=async(store,u)=>{Store=store;
+  try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$('wait').hidden=true;
+    showUse();open(location.hash==='#trip'?last():null);Store.watch(list=>pull(list))}
+  catch(e){$('wait').hidden=true;$('signin').hidden=false;$('gin').hidden=true;
+    $('ginmsg').textContent=e.code==='permission-denied'?'You are signed in, but this account is not allowed to open the trips yet. Your user ID is: '+u.uid:'Your trips could not be opened: '+(e.message||'no connection')+'. Reload the page to try again.'}};
+self.rtmBeforeSignOut=async()=>{clearTimeout(timer);await flush()};
 self.parseMapsLink=parse;self.makeLinks=links;
-}
+})();
+</script>
+<script type="module">
+/* Firebase: Google sign-in and the Firestore database */
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDocs,runTransaction,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+/* Firebase web settings. These are not secret: they only name the project.
+   The security rules (firestore.rules) are what protect the trips. */
+const firebaseConfig={
+  apiKey:'AIzaSyBL7ITfU9TSYluauhJK2CoqwdKaDmblpSo',
+  authDomain:'riding-routes-manager.firebaseapp.com',
+  projectId:'riding-routes-manager',
+  storageBucket:'riding-routes-manager.firebasestorage.app',
+  messagingSenderId:'1056349169326',
+  appId:'1:1056349169326:web:f3b6bdcaf187b130f5ef3f'
+};
+const app=initializeApp(firebaseConfig),auth=getAuth(app);
+/* Keeps a copy on the device, so trips you opened before still show with weak signal */
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const $=i=>document.getElementById(i);
+
+function makeStore(uid){const col=collection(db,'users',uid,'trips'),ref=id=>doc(col,id);
+  return {where:'in your Firebase database',
+    async load(){const s=await getDocs(col);return {rides:s.docs.map(d=>d.data())}},
+    /* A transaction: read the saved version and write only if no other device changed it since */
+    save:(r,base)=>runTransaction(db,async tx=>{const s=await tx.get(ref(r.id));
+      if(base&&!s.exists())return {gone:true};
+      if(s.exists()&&(s.data().updatedAt||0)!==base)return {conflict:s.data()};
+      tx.set(ref(r.id),r);return {ok:true}}),
+    remove:id=>deleteDoc(ref(id)),
+    /* Live updates from your other devices */
+    watch(f){return onSnapshot(col,{includeMetadataChanges:false},s=>{if(!s.metadata.hasPendingWrites&&!s.metadata.fromCache)f(s.docs.map(d=>d.data()))},()=>{})}}}
+
+const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+$('gin').onclick=async()=>{$('ginmsg').textContent='';
+  try{await signInWithPopup(auth,provider)}
+  catch(e){console.error('Sign-in error',e);if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return signInWithRedirect(auth,provider);
+    if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')$('ginmsg').textContent='Sign-in did not work: '+(e.code||e.message)}};
+$('out').onclick=async()=>{try{await self.rtmBeforeSignOut()}catch{}await signOut(auth);location.reload()};
+
+let started=false;
+onAuthStateChanged(auth,u=>{
+  if(!u){if(started){location.reload();return}$('wait').hidden=true;$('signin').hidden=false;$('who').textContent='';$('out').hidden=true;return}
+  if(started)return;started=true;
+  $('signin').hidden=true;$('wait').hidden=false;$('who').textContent='Signed in as '+(u.email||u.displayName||'you');$('out').hidden=false;
+  self.rtmStart(makeStore(u.uid),u)});
 </script>
 </body>
 </html>

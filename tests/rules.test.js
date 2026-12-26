@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, runTransaction } from 'firebase/firestore';
 
-const OWNER = 'owner-test-uid';
-const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8')
-  .replace('REPLACE_WITH_YOUR_UID', OWNER);
+// Tests use the real rules file exactly as it is, with the owner's real user ID.
+const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+const OWNER = /function ownerUid\(\)\s*\{\s*return '([^']+)'/.exec(rules)?.[1];
+if (!OWNER) throw new Error('ownerUid() not found in firestore.rules');
 
 let env;
 const trip = (id, extra = {}) => ({ id, name: 'Test ride', updatedAt: 1000, stops: [{ id: 's1', name: 'Somewhere' }], riders: 'A, B', ...extra });

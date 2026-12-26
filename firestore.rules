@@ -4,13 +4,12 @@ rules_version = '2';
 // Only ONE Google account (the owner) can read or change trips.
 // Everyone else, signed in or not, is refused.
 // The owner's user ID is not a secret; it only says WHO is allowed.
-// Until it is filled in, nobody at all can get in.
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function ownerUid() {
-      return 'REPLACE_WITH_YOUR_UID';
+      return 'FXQqeRa73JU3YbmrDT2EKLq93Q23';
     }
 
     function isOwner(uid) {
