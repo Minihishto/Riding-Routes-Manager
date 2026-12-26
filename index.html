@@ -57,7 +57,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #empty{padding-block:28px 60px}#empty svg{display:block;width:100%;height:auto;border-radius:12px}
 #empty p{margin:18px 0 14px;max-width:60ch}
 </style>
-<div id="shelf" hidden><div class="wrap"><button id="back">← All trips</button><button id="del">Delete trip</button></div></div>
+<div id="shelf" hidden><div class="wrap"><button id="back">← All trips</button><div class="row"><button id="keepit" class="go" hidden>Save trip</button><button id="del">Delete trip</button></div></div></div>
 <div class="wrap small" id="sync" role="status"></div>
 <p id="wait" class="wrap" style="padding-block:28px">Opening your trips</p>
 <section id="signin" class="wrap" style="padding-block:28px" hidden><p style="margin-bottom:14px">Sign in to see your trips. Only your Google account can open them.</p><button class="go" id="gin">Sign in with Google</button><p id="ginmsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere"></p></section>
@@ -102,7 +102,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <p class="small" id="sum"></p>
 <div class="fields" id="meta"><label>Trip date<input type="date" id="date"></label><label>Riders<input id="riders" placeholder="Names, separated by commas" autocomplete="off"></label></div>
 <p class="small" id="orig"></p>
-<section id="mapbox"><h2>Trip map</h2><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg><p class="small" style="margin-top:6px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map.</p></section>
+<section id="mapbox"><h2>Trip map</h2><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg><p class="small" style="margin-top:6px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap.</p></section>
 <div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="rev">Reverse</button><button id="opt">Shortest order</button><button id="undo" disabled>Undo</button></div>
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
@@ -193,13 +193,17 @@ function shortest(S){const idx=S.map((_,i)=>i),L=o=>o.reduce((a,x,i)=>i?a+km(S[o
 let Store=null;
 /* Google ratings and photos are shown live only, never saved */
 const NOSAVE=['rating','reviews','checked'];
-const clean=r=>{const c=JSON.parse(JSON.stringify(r));(c.stops||[]).forEach(s=>NOSAVE.forEach(k=>delete s[k]));delete c._sheet;return c};
+const clean=r=>{const c=JSON.parse(JSON.stringify(r));(c.stops||[]).forEach(s=>NOSAVE.forEach(k=>delete s[k]));delete c._sheet;delete c.draft;
+  c.areas=areasOf(c);return c};
+/* The towns of a trip, in riding order, for showing and for search later */
+const areasOf=r=>[...new Set((r.stops||[]).map(s=>s.area).filter(Boolean))].slice(0,100);
+const DRAFT='Not saved yet. Press Save trip to keep it.';
 const fix=r=>clean({...blank({}),...r});
 const base={},dirty=new Set();let timer=0,busy=false,ready=false;
 const sync=t=>{$('sync').textContent=t};
 const keep=()=>{if(cur)try{localStorage.setItem('ride-cur',cur.id)}catch{}};
 const typing=()=>/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'')&&$('ride').contains(document.activeElement);
-function save(r=cur){if(!r)return;r.updatedAt=Date.now();dirty.add(r.id);keep();sync('Saving');clearTimeout(timer);timer=setTimeout(flush,900)}
+function save(r=cur){if(!r)return;if(r.draft){if(r===cur)sync(DRAFT);return}r.updatedAt=Date.now();dirty.add(r.id);keep();sync('Saving');clearTimeout(timer);timer=setTimeout(flush,900)}
 async function flush(){if(busy||!dirty.size)return;busy=true;let bad='';
   for(const id of [...dirty]){dirty.delete(id);const r=rides.find(x=>x.id===id);if(!r)continue;const at=r.updatedAt;
     try{const a=await Store.save(clean(r),base[id]||0);
@@ -210,29 +214,32 @@ async function flush(){if(busy||!dirty.size)return;busy=true;let bad='';
   busy=false;if(bad){sync('Not saved yet: '+bad+'. Trying again.');timer=setTimeout(flush,8000)}else if(dirty.size)timer=setTimeout(flush,300);else sync('Saved '+Store.where)}
 async function pull(given){if(!ready||busy||dirty.size||typing())return;
   try{const a=given?{rides:given}:await Store.load();if(busy||dirty.size||typing())return;const id=cur?.id,was=JSON.stringify(cur);rides=a.rides.map(fix);for(const k in base)delete base[k];rides.forEach(r=>base[r.id]=r.updatedAt);order();
+    if(cur?.draft){draw();return}
     const n=id&&rides.find(r=>r.id===id)||null;if(id&&!n){open(null);msg('That trip was deleted on another device.');return}if(n&&JSON.stringify(n)!==was)open(n);else{cur=n;draw()}}catch{}}
 const order=()=>rides.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
 addEventListener('visibilitychange',()=>{if(!Store)return;document.visibilityState==='visible'?pull():flush()});
-addEventListener('beforeunload',e=>{if(dirty.size||busy){flush();e.preventDefault()}});
+addEventListener('beforeunload',e=>{if(dirty.size||busy){flush();e.preventDefault()}else if(cur?.draft)e.preventDefault()});
 const snap=()=>{undo.push(JSON.stringify(cur.stops));if(undo.length>30)undo.shift();$('undo').disabled=false};
 const change=f=>{snap();f();save();draw()};
 const say=t=>{$('note').textContent=t};
 function msg(...n){$('msg').replaceChildren(...n);$('msg').hidden=!n.length}
-function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;undo=[];$('undo').disabled=true;say('');keep();
+function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;undo=[];$('undo').disabled=true;say('');keep();sync(r?.draft?DRAFT:'');
   try{if(!!r!==(location.hash==='#trip'))location.hash=r?'trip':'trips'}catch{}
   draw();if(moved)scrollTo(0,0);google_(r)}
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
-addEventListener('hashchange',()=>{if(!ready)return;const t=location.hash==='#trip';if(t&&!cur){const r=last();if(r)open(r)}else if(!t&&cur){msg();open(null)}});
+addEventListener('hashchange',()=>{if(!ready)return;const t=location.hash==='#trip';if(t&&!cur){const r=last();if(r)open(r)}else if(!t&&cur){if(cur.draft){try{location.hash='trip'}catch{}msg('This trip is not saved yet. Press Save trip, or Discard.');return}msg();open(null)}});
 const blank=o=>({id:uid(),name:'New ride',stops:[],t0:'08:00',kmh:40,tank:250,cap:9,date:'',riders:'',source:'',here:false,exact:false,hwy:false,toll:false,status:'ready',...o});
 const short=n=>xy(n)?'Map point':n.replace(/^日本[、,]?\s*(〒[\d-]+\s*)?/,'').split(/[,、]/)[0].trim().slice(0,40);
 
 const day=d=>{const m=/^(\d{4})-(\d\d?)-(\d\d?)$/.exec(d||'');return m?new Date(m[1],m[2]-1,m[3]).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):d||'No date'};
-function table(){order();$('list').replaceChildren(...rides.map(r=>el('tr',{onclick:()=>{msg();open(r)}},el('td',{className:'date'+(r.date?'':' small'),textContent:day(r.date)}),el('td',{},el('button',{type:'button',textContent:r.name})),el('td',{textContent:r.riders||''}),el('td',{className:'num',textContent:r.stops.length}))))}
+function table(){order();$('list').replaceChildren(...rides.map(r=>el('tr',{onclick:()=>{msg();open(r)}},el('td',{className:'date'+(r.date?'':' small'),textContent:day(r.date)}),el('td',{},el('button',{type:'button',textContent:r.name}),areasOf(r).length?el('div',{className:'small',textContent:areasOf(r).join(', ')}):null),el('td',{textContent:r.riders||''}),el('td',{className:'num',textContent:r.stops.length}))))}
 /* drawing */
 function draw(){
   cur?.stops.forEach(s=>hold(s,G.get(s.id)));
   $('shelf').hidden=$('ride').hidden=!cur;$('trips').hidden=!!cur||!ready||!rides.length;$('empty').hidden=!!cur||!ready||!!rides.length;
   if(!cur){table();return}
+  needArea(cur);
+  $('keepit').hidden=!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete trip';
   if(document.activeElement!==$('name'))$('name').value=cur.name;
   for(const k of ['t0','kmh','tank','cap','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren(...(/^https:\/\/([\w-]+\.)*(google\.[a-z.]+|goo\.gl)\//.test(cur.source||'')?[el('a',{href:cur.source,target:'_blank',rel:'noopener',textContent:'Open the original Google Maps link'})]:[]));
@@ -243,7 +250,7 @@ function draw(){
 function hop(p){const t=p.d==null?'Distance unknown until Google finds this place':'About '+Math.round(p.d)+' km'+(p.low?'. Fuel: about '+Math.round(p.since)+' km since the last fill, over your range':'');return el('li',{className:'hop'+(p.low?' low':''),textContent:t})}
 function side(P=plan(cur)){
   const n=cur.stops.length;$('desc').disabled=$('rev').disabled=!n;$('opt').disabled=n<4||!cur.stops.every(has);
-  $('sum').textContent=cur.status==='pending'?'No stops yet. Open the short link, copy the long address, and paste it above.':n+(n===1?' stop':' stops')+(P.known&&n>1?', about '+Math.round(P.tot)+' km, arriving about '+clock(P.rows.at(-1).eta):'')+(cur.sample?'. Sample ride, positions approximate':'');
+  $('sum').textContent=cur.status==='pending'?'No stops yet. Open the short link, copy the long address, and paste it above.':n+(n===1?' stop':' stops')+(P.known&&n>1?', about '+Math.round(P.tot)+' km, arriving about '+clock(P.rows.at(-1).eta):'')+(cur.sample?'. Sample ride, positions approximate':'')+(areasOf(cur).length?'. Areas: '+areasOf(cur).join(', '):'');
   const L=links(cur);
   $('legs').replaceChildren(...(L.length?L.map((l,i)=>{const b=el('button',{type:'button',textContent:'Copy link',onclick:async()=>{try{await navigator.clipboard.writeText(l.u);b.textContent='Copied'}catch{const x=el('input',{value:l.u,readOnly:true});x.setAttribute('aria-label','New link');b.replaceWith(x);x.select()}setTimeout(()=>b.textContent='Copy link',1600)}});
     return el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+': ':'')+short(l.from)+' to '+short(l.to)}),el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),b))}):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})]));
@@ -277,11 +284,11 @@ function card(s,i,p){
   if(rated){st=el('span',{className:'stars','aria-hidden':'true'},'★★★★★',el('i',{},'★★★★★'));st.lastChild.style.width=rating*20+'%'}
   const biz=rated||kindOf?el('p',{className:'biz'},rated?el('b',{textContent:rating.toFixed(1)}):null,st,rated&&reviews?el('span',{textContent:'('+reviews+' reviews)'}):null,kindOf?el('span',{textContent:kindOf}):null):null;
   const det=el('details',{open:openDetails.has(s.id),ontoggle:e=>openDetails[e.target.open?'add':'delete'](s.id)},el('summary',{textContent:'Edit, notes and time'}),el('div',{className:'fields'},
-    f('Name used in the link',el('input',{value:s.name,id:'n-'+s.id,onchange:e=>{const v=e.target.value.trim();if(v)change(()=>{s.name=v;delete s.lat;delete s.lng;delete s.src;delete s.desc;G.delete(s.id);for(const k of ['title','pid','url','cid','rating','reviews','biz','checked'])delete s[k];Object.assign(s,xy(v)?{...xy(v),src:'link'}:{})});google_(cur)}}),'wide'),
+    f('Name used in the link',el('input',{value:s.name,id:'n-'+s.id,onchange:e=>{const v=e.target.value.trim();if(v)change(()=>{s.name=v;delete s.lat;delete s.lng;delete s.src;delete s.desc;G.delete(s.id);for(const k of ['title','pid','url','cid','rating','reviews','biz','checked','area','pref'])delete s[k];Object.assign(s,xy(v)?{...xy(v),src:'link'}:{})});google_(cur)}}),'wide'),
     f('Type',el('select',{id:'k-'+s.id,onchange:e=>change(()=>s.kind=e.target.value)},...KINDS.map(k=>el('option',{textContent:k,value:k,selected:k===s.kind})))),
     f('Stay, minutes',el('input',{type:'number',min:0,max:1440,value:s.stay||0,id:'s-'+s.id,onchange:e=>change(()=>s.stay=Math.max(0,+e.target.value||0))})),
     f('Notes',el('textarea',{rows:2,value:s.note||'',id:'o-'+s.id,oninput:e=>set('note',e.target.value)}),'wide')));
-  const li=el('li',{className:'stop'},el('div',{className:'ctl'},grip,up('↑',-1,'Move stop '+(i+1)+' up'),up('↓',1,'Move stop '+(i+1)+' down'),el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}})),el('div',{},el('h3',{},el('a',{href:place,target:'_blank',rel:'noopener',textContent:s.title||g.name||(xy(s.name)?s.name:short(s.name))})),biz,el('p',{className:'small',textContent:[s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')})),
+  const li=el('li',{className:'stop'},el('div',{className:'ctl'},grip,up('↑',-1,'Move stop '+(i+1)+' up'),up('↓',1,'Move stop '+(i+1)+' down'),el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}})),el('div',{},el('h3',{},el('a',{href:place,target:'_blank',rel:'noopener',textContent:s.title||g.name||(xy(s.name)?s.name:short(s.name))})),biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')})),
     el('div',{className:'body'},
       g.img?el('figure',{},el('a',{href:place,target:'_blank',rel:'noopener'},el('img',{src:g.img,alt:'Google Maps photo of '+(s.title||short(s.name)),onerror:e=>e.target.closest('figure').replaceWith(noimg(s,{}))})),el('figcaption',{},'Google Maps photo'+(g.by?' by ':''),g.by?el('a',{href:/^(https:)?\/\//.test(g.byUrl||'')?g.byUrl.replace(/^\/\//,'https://'):place,target:'_blank',rel:'noopener',textContent:g.by}):'')):s.kind==='Route point'?null:noimg(s,g),
       desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,s.note&&!openDetails.has(s.id)?el('p',{className:'small',textContent:'Note: '+s.note}):null,
@@ -295,6 +302,28 @@ function drag(g,li){g.onpointerdown=e=>{if(e.button)return;e.preventDefault();g.
   g.onpointermove=v=>{cy=v.clientY;put()};
   const done=ok=>{on=false;g.onpointermove=g.onpointerup=g.onpointercancel=null;if(ok&&to!==from)change(()=>{const [x]=cur.stops.splice(from,1);cur.stops.splice(to,0,x)});else{li.classList.remove('drag');cards.forEach(c=>c.style.transform='')}};
   g.onpointerup=()=>done(true);g.onpointercancel=()=>done(false)}}
+
+/* Town names (Okutama, Hakone...) from OpenStreetMap's free Nominatim service.
+   One lookup per second, as their rules ask. Saved with the stop, so each stop is looked up only once. */
+const areaQ=[];let areaBusy=false,areaPause=0;
+const NOMI='https://nominatim.openstreetmap.org/';
+function areaFrom(a={}){const pref=a.province?a.province.replace(/ Prefecture$/,''):a['ISO3166-2-lvl4']==='JP-13'?'Tokyo':a.state||'';
+  return {area:a.village||a.town||a.city||a.municipality||a.county||pref||'',pref}}
+function needArea(r){if(!r)return;for(const s of r.stops)if(s.area===undefined&&!areaQ.some(q=>q.s===s))areaQ.push({r,s});runArea()}
+async function runArea(){if(areaBusy||Date.now()<areaPause)return;areaBusy=true;
+  try{while(areaQ.length){const {r,s}=areaQ[0];
+    if(s.area!==undefined||!(r===cur||rides.includes(r))||!r.stops.includes(s)){areaQ.shift();continue}
+    const url=has(s)?NOMI+'reverse?format=jsonv2&zoom=10&addressdetails=1&accept-language=en&lat='+s.lat.toFixed(5)+'&lon='+s.lng.toFixed(5)
+      :NOMI+'search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q='+encodeURIComponent(s.name);
+    let j;try{const res=await fetch(url,{headers:{Accept:'application/json'}});if(!res.ok)throw 0;j=await res.json()}
+    catch{areaPause=Date.now()+60000;setTimeout(runArea,61000);break}  /* offline or busy: try again in a minute */
+    areaQ.shift();if(s.area!==undefined)continue;
+    const {area,pref}=areaFrom((Array.isArray(j)?j[0]:j)?.address);s.area=area;if(pref)s.pref=pref;
+    const lastOne=!areaQ.some(q=>q.r===r);
+    if(lastOne&&rides.includes(r))save(r);  /* one save per trip, after all its towns are found */
+    if(r===cur&&lastOne){const f=document.activeElement;if($('ride').contains(f)&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))f.addEventListener('blur',()=>setTimeout(draw),{once:true});else draw()}
+    await new Promise(ok=>setTimeout(ok,1100))}}
+  finally{areaBusy=false}}
 
 /* Google photos, stars and hours: shown live, never saved. Only the place ID is saved. Not set up yet: comes in the last step. */
 const G=new Map();let KEY=false,used=0,LIMIT=900;
@@ -328,13 +357,18 @@ $('load').onsubmit=async e=>{e.preventDefault();if(!ready)return;const t=$('link
   msg();$('link').value='';
   if(p.stops.length===1&&cur&&!p.here){change(()=>cur.stops.push(p.stops[0]));say('Stop added to the end.');google_(cur);return}
   const f={stops:p.stops,here:p.here,hwy:/highways/.test(p.avoid),toll:/tolls/.test(p.avoid),status:'ready',name:(p.here||xy(p.stops[0].name)?'Ride to ':short(p.stops[0].name)+' to ')+short(p.stops.at(-1).name)};
-  let r;if(cur?.status==='pending'){r=Object.assign(cur,f)}else{r=blank({...f,source:short_||raw});rides.unshift(r)}save(r);
+  /* A new trip starts as a draft: nothing is saved until you press Save trip */
+  const r=blank({...f,source:short_||raw,draft:true});
   const v=p.stops.filter(s=>s.kind==='Route point').length;say(v?v+' dragged route points were kept as stops, so the new link follows the same roads.':'Stops loaded.');const t2=$('note').textContent;open(r);if(!$('note').textContent)say(t2)};
 $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop'],['Lake Okutama, Tokyo',35.79,139.05,'View'],['Michi-no-Eki Tabayama, Yamanashi',35.789,138.922,'Food'],['Yanagisawa Pass, Yamanashi',35.743,138.83,'View'],['Koshu Station, Yamanashi',35.7043,138.7352,'Stop']];
-  const r=blank({name:'Okutama to Koshu',sample:true,stops:S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0}))});rides.unshift(r);save(r);open(r)};
-$('back').onclick=()=>{msg();open(null)};
-$('del').onclick=()=>{const b=$('del');if(b.dataset.ok!==cur?.id){b.dataset.ok=cur?.id;b.textContent='Tap again to delete';setTimeout(()=>{b.textContent='Delete trip';delete b.dataset.ok},3000);return}
-  const id=cur.id;delete b.dataset.ok;b.textContent='Delete trip';rides=rides.filter(r=>r.id!==id);delete base[id];keep();Store.remove(id).then(()=>sync('Trip deleted'),()=>msg('The trip could not be deleted. Reload the page and try again.'));msg();open(null)};
+  const r=blank({name:'Okutama to Koshu',sample:true,stops:S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0})),draft:true});open(r)};
+$('keepit').onclick=()=>{if(!cur?.draft)return;delete cur.draft;rides.unshift(cur);save(cur);msg();draw()};
+/* Leaving or discarding a draft needs a second tap, so it is never lost by mistake */
+const twice=(b,id,ask,lab)=>{if(b.dataset.ok===id)return true;b.dataset.ok=id;b.textContent=ask;setTimeout(()=>{delete b.dataset.ok;b.textContent=lab()},3000);return false};
+$('back').onclick=()=>{const b=$('back');if(cur?.draft&&!twice(b,cur.id,'Tap again to leave without saving',()=>'← All trips'))return;delete b.dataset.ok;b.textContent='← All trips';msg();open(null)};
+$('del').onclick=()=>{const b=$('del'),d=!!cur?.draft,lab=()=>cur?.draft?'Discard':'Delete trip';if(!twice(b,cur?.id,d?'Tap again to discard':'Tap again to delete',lab))return;
+  delete b.dataset.ok;b.textContent=lab();if(d){msg();open(null);return}
+  const id=cur.id;rides=rides.filter(r=>r.id!==id);delete base[id];keep();Store.remove(id).then(()=>sync('Trip deleted'),()=>msg('The trip could not be deleted. Reload the page and try again.'));msg();open(null)};
 $('name').oninput=e=>{cur.name=e.target.value||'Untitled ride';save()};
 $('date').onchange=e=>{cur.date=e.target.value;save();draw()};
 $('riders').oninput=e=>{cur.riders=e.target.value.slice(0,300);save()};
