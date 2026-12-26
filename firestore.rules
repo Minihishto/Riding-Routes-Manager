@@ -1,0 +1,40 @@
+rules_version = '2';
+
+// Riding Routes Manager security rules.
+// Only ONE Google account (the owner) can read or change trips.
+// Everyone else, signed in or not, is refused.
+// The owner's user ID is not a secret; it only says WHO is allowed.
+// Until it is filled in, nobody at all can get in.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function ownerUid() {
+      return 'REPLACE_WITH_YOUR_UID';
+    }
+
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && uid == ownerUid();
+    }
+
+    // Basic shape and size checks, so a bug cannot write junk.
+    function validTrip(tripId) {
+      let d = request.resource.data;
+      return d.id == tripId
+        && d.updatedAt is int
+        && d.name is string && d.name.size() <= 200
+        && d.stops is list && d.stops.size() <= 300
+        && (!('riders' in d) || (d.riders is string && d.riders.size() <= 300));
+    }
+
+    match /users/{uid}/trips/{tripId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validTrip(tripId);
+      allow delete: if isOwner(uid);
+    }
+
+    // Anything else in the database: closed.
+  }
+}
