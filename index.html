@@ -168,7 +168,9 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 #rpdir{border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap}#rpdir legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}#rpdir label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
 #rpdir input{width:22px;height:22px;min-height:22px;accent-color:var(--sign)}#legend{margin-bottom:4px}#locklab{min-height:38px;font-size:15px;font-weight:600}
 /* Weather section, styled like "Time and fuel"; hourly strip scrolls sideways */
-#wxbox{border-top:4px solid var(--sign);padding:14px 0 8px;margin-top:12px}#wxbox h2{font-size:20px;margin-bottom:6px}
+#wxbox{border-top:4px solid var(--sign);padding:14px 0 8px;margin-top:12px}#wxbox h2{font-size:20px;margin:0;display:inline}
+#wxbox summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin-bottom:6px}#wxbox summary::-webkit-details-marker{display:none}
+#wxbox summary::after{content:'▾';font-size:18px;color:var(--soft)}#wxbox:not([open]) summary::after{content:'▸'}
 .hours{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}.hours:empty{display:none}
 .hr{flex:none;width:92px;scroll-snap-align:start;background:var(--panel);border-radius:10px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:2px}
 .hr .day{font-size:12px;font-weight:800;color:var(--link)}.hr .tm{font-weight:800}.hr .ic{font-size:24px;line-height:1.2}.hr .tp{font-size:18px;font-weight:800}
@@ -201,9 +203,9 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 <section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes"></div></section>
 <!-- Only this part stays at the top when "Lock map position" is ticked -->
 <div id="mapwrap"><label class="check" id="locklab"><input type="checkbox" id="lockmap"> Lock map position</label><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg></div>
-<section id="wxbox"><h2>Weather Forecast</h2>
+<details id="wxbox" open><summary><h2>Weather Forecast</h2></summary>
 <div class="row" id="wxbar"><label class="rt">Route<select id="wxroute"></select></label><label class="wd">Weather date<input type="date" id="wxdate"></label><label class="t0">Leave at<input type="time" id="wxt0"></label><button type="button" id="wxgo">Show weather forecast</button><span class="small" id="wxmsg" role="status"></span></div>
-<div id="wxstrip" class="hours" aria-label="Weather along the ride, hour by hour"></div></section>
+<div id="wxstrip" class="hours" aria-label="Weather along the ride, stop by stop"></div></details>
 <p class="small mapnote" style="margin:6px 0 18px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
 <hr class="sep">
 <h2 class="secth">Route Details</h2>
@@ -376,7 +378,7 @@ const snap=()=>{undo.push(JSON.stringify({stops:cur.stops,routes:cur.routes}));i
 const change=f=>{snap();f();save();draw()};
 const say=t=>{$('note').textContent=t};
 function msg(...n){$('msg').replaceChildren(...n);$('msg').hidden=!n.length}
-function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;copyRide=false;if(moved){tab='';wxPick='';wxRoute='';collapsed.clear();$('wxmsg').textContent='';contRes=null}undo=[];$('undo').hidden=true;say('');keep();sync(r?.draft?DRAFT:'');
+function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;copyRide=false;if(moved){tab='';wxPick='';wxRoute='';wxOn=false;collapsed.clear();$('wxmsg').textContent='';contRes=null}undo=[];$('undo').hidden=true;say('');keep();sync(r?.draft?DRAFT:'');
   try{if(!!r!==(location.hash==='#trip'))location.hash=r?'trip':'trips'}catch{}
   draw();if(moved)scrollTo(0,0);google_(r)}
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
@@ -646,9 +648,9 @@ async function runArea(){if(areaBusy||Date.now()<areaPause)return;areaBusy=true;
 /* Weather from Open-Meteo (free, no key). Looked up when you open a ride, never saved.
    With a date: the weather at each stop for the hour you arrive (forecast up to 16 days ahead, history for past rides).
    Without a date: the weather right now. */
-const WX=new Map();let wxKey='',wxAt=0,wxPick='';  /* wxPick: date chosen in "Weather for", not saved */
-$('wxgo').onclick=()=>{if(!cur)return;const v=$('wxdate').value;wxPick=v;wxKey='';
-  $('wxmsg').textContent=v?'':isDay(cur.date)?'':'Weather hidden. Pick a date to see it.';
+const WX=new Map();let wxKey='',wxAt=0,wxPick='',wxOn=false;  /* wxOn: the user pressed Show weather forecast */  /* wxPick: date chosen in "Weather for", not saved */
+$('wxgo').onclick=()=>{if(!cur)return;const v=$('wxdate').value;wxPick=v;wxKey='';wxOn=!!v;
+  $('wxmsg').textContent=v?'':'Pick a weather date first.';
   if(v&&daysFrom(ymd(new Date()),v)>15)$('wxmsg').textContent='Forecasts only go about 16 days ahead.';draw()};
 $('wxdate').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('wxgo').click()}};
 /* Leave at: the ride's departure time (same as "Leave at (first route)"), saved with the ride; arrival times and weather follow it */
@@ -675,7 +677,8 @@ function wxWhen(r,P,pick){const rideDay=isDay(r.date)?r.date:'',shift=isDay(pick
   r.routes.forEach((rt,k)=>{if(k&&!rt.cont&&isDay(rt.date))d=shift?addDays(rt.date,shift):rt.date;rd[rt.id]=d});
   return r.stops.map((s,i)=>{const b=rd[s.rt],eta=P.rows[i]?.eta;if(!b)return null;const m=eta==null?12*60:eta;
     return {date:addDays(b,Math.floor(m/1440)),hour:Math.floor((m%1440)/60),min:m%1440,known:eta!=null}})}
-async function weather(r,P){if(!r)return;const today=ymd(new Date()),when=wxWhen(r,P,wxPick),groups={now:[],fc:[],old:[]};
+async function weather(r,P){if(!r)return;if(!wxOn){WX.clear();wxKey='';return}  /* only after Show weather forecast */
+  const today=ymd(new Date()),when=wxWhen(r,P,wxPick),groups={now:[],fc:[],old:[]};
   r.stops.forEach((s,i)=>{const w=when[i];if(!w||!has(s)){WX.delete(s.id);return}
     const ahead=daysFrom(today,w.date);if(ahead>15){WX.set(s.id,{none:true});return}groups[ahead<-80?'old':'fc'].push({s,w})});
   const key=JSON.stringify(Object.values(groups).map(g=>g.map(x=>[x.s.lat.toFixed(2),x.s.lng.toFixed(2),x.w.date,x.w.hour])));
