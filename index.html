@@ -403,9 +403,9 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,idx=cur.stops.ma
     change(()=>{cur.stops=cur.stops.filter(s=>s.rt!==rt.id);cur.routes.splice(i,1)});say('Route removed. Press Undo to bring it back.')});
   const head=el('li',{className:'route-head'},
     el('div',{className:'row',style:'margin-top:0'},name,
-      el('label',{className:'dir'},el('select',{'aria-label':'Departure or return',onchange:e=>change(()=>rt.dir=e.target.value)},
-        el('option',{value:'go',textContent:DIR.go,selected:rt.dir!=='back'}),el('option',{value:'back',textContent:DIR.back,selected:rt.dir==='back'}))),
       el('span',{className:'small',textContent:(R.length>1?'Route '+(k+1)+' · ':'')+S.length+(S.length===1?' stop':' stops')+(km?', about '+Math.round(km)+' km':'')})),
+    el('div',{className:'row'},el('label',{className:'dir'},el('select',{'aria-label':'Departure or return',onchange:e=>change(()=>rt.dir=e.target.value)},
+      el('option',{value:'go',textContent:DIR.go,selected:rt.dir!=='back'}),el('option',{value:'back',textContent:DIR.back,selected:rt.dir==='back'})))),
     k?el('label',{className:'check'},el('input',{type:'checkbox',checked:!!rt.cont,onchange:e=>change(()=>rt.cont=e.target.checked)}),'Continues from the previous route (time and fuel carry on)'):null,
     k&&!rt.cont?el('div',{className:'fields'},
       el('label',{},'Date',el('input',{type:'date',value:rt.date||'',onchange:e=>{rt.date=e.target.value;save()}})),
