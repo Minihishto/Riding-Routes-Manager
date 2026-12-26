@@ -130,7 +130,11 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 /* Lock map position: the map stays at the top of the screen while the stops scroll under it */
 #mapbox{margin:18px 0 6px!important;border-top:4px solid var(--sign);padding-top:14px}
 .contbox{margin-top:10px;background:var(--panel);border-radius:12px;padding:12px 14px;border-left:6px solid var(--sun)}.contbox p{margin-bottom:8px}
-.route-head .cont{width:100%;max-width:380px}
+/* "More" drop-down in the route header */
+.more{position:relative}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
+.more .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:230px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 28px #0007}
+.more .menu>*{width:100%;justify-content:flex-start}.more .menu>button:last-child{color:var(--red)}
+@media(max-width:600px){.more .menu{right:auto;left:0}}
 .sep{border:0;border-top:4px solid var(--sign);margin:20px 0 14px}
 .dir{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.dir select{width:auto;min-height:44px;padding:8px 12px;font-size:16px;font-weight:700}
 #rpdir{border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap}#rpdir legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}#rpdir label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
@@ -177,7 +181,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <button type="button" class="go" id="addr" style="margin-top:16px">+ Add route</button>
 </div>
 <div id="side">
-<section><h2>Your new Google Maps link</h2><div id="legs"></div>
+<section><h2>Google Maps link settings</h2><div id="legs"></div>
 <label class="check"><input type="checkbox" id="here"> Start the first route from where I am</label>
 <label class="check"><input type="checkbox" id="exact"> Use exact map positions, not names</label>
 <label class="check"><input type="checkbox" id="hwy"> Avoid highways</label>
@@ -398,7 +402,7 @@ function draw(){
   side(P)}
 const isGoogle=u=>/^https:\/\/([\w-]+\.)*(google\.[a-z.]+|goo\.gl)\//.test(u||'');
 /* The header above each route's stops */
-function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,idx=cur.stops.map((s,i)=>s.rt===rt.id?i:-1).filter(i=>i>=0);
+function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,GL=links({...cur,stops:S,here:k===0&&cur.here}),idx=cur.stops.map((s,i)=>s.rt===rt.id?i:-1).filter(i=>i>=0);
   const km=idx.reduce((a,i)=>a+(P.rows[i].fresh||P.rows[i].first?0:P.rows[i].d||0),0);
   const btn=(t,f,o={})=>el('button',{type:'button',textContent:t,onclick:f,...o});
   const name=el('input',{className:'rname',value:rt.name,placeholder:autoName(S),'aria-label':'Route '+(k+1)+' name',maxLength:120,oninput:e=>{rt.name=e.target.value.trim();save()},onchange:()=>side()});
@@ -416,13 +420,17 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,idx=cur.stops.ma
     k&&!rt.cont?el('div',{className:'fields'},
       el('label',{},'Date',el('input',{type:'date',value:rt.date||'',onchange:e=>{rt.date=e.target.value;save()}})),
       el('label',{},'Leave at',el('input',{type:'time',value:rt.t0||'08:00',onchange:e=>change(()=>rt.t0=e.target.value||'08:00')}))):null,
-    btn('📍 Continue from my position',()=>continueRoute(rt),{className:'go cont',disabled:!S.some(has)||contRes?.rt===rt.id&&contRes.state==='wait'}),
+    /* Main buttons: Open in Google Maps (one per part), Continue from my position, More */
+    el('div',{className:'row acts-row'},
+      ...(GL.length?GL.map((l,i)=>el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',
+        textContent:GL.length>1?'Open part '+(i+1)+' (stops '+(cur.stops.indexOf(l.first)+1)+'–'+(cur.stops.indexOf(l.last)+1)+')':'Open in Google Maps'})):[]),
+      btn('📍 Continue from my position',()=>continueRoute(rt),{className:'go',disabled:!S.some(has)||contRes?.rt===rt.id&&contRes.state==='wait'}),
+      el('details',{className:'more'},el('summary',{className:'btn',textContent:'More ▾'}),el('div',{className:'menu'},
+        btn('Reverse',()=>change(()=>setRoute(cur,rt,S.slice().reverse())),{disabled:S.length<2}),
+        btn('Shortest order',()=>{change(()=>setRoute(cur,rt,shortest(S)));say('Shortest straight-line order for this route, with its first and last stops kept. Mountain roads may change this.')},{disabled:S.length<4||!S.every(has)}),
+        ...GL.map((l,i)=>{const c=btn(GL.length>1?'Copy link · part '+(i+1):'Copy link',async()=>{try{await navigator.clipboard.writeText(l.u);c.textContent='Copied'}catch{prompt('Copy this link:',l.u)}});return c}),
+        isGoogle(rt.source)?el('a',{className:'btn',href:rt.source,target:'_blank',rel:'noopener',textContent:'Original link (as pasted)'}):null,rm))),
     contBox(rt),
-    el('div',{className:'row'},
-      btn('Show on map',()=>focusRoute(rt),{disabled:!S.some(has)}),
-      btn('Reverse',()=>change(()=>setRoute(cur,rt,S.slice().reverse())),{disabled:S.length<2}),
-      btn('Shortest order',()=>{change(()=>setRoute(cur,rt,shortest(S)));say('Shortest straight-line order for this route, with its first and last stops kept. Mountain roads may change this.')},{disabled:S.length<4||!S.every(has)}),
-      isGoogle(rt.source)?el('a',{className:'btn',href:rt.source,target:'_blank',rel:'noopener',textContent:'Original link'}):null,rm),
     S.length?null:el('p',{className:'small empty',textContent:'No stops in this route. Move stops here with the arrows, or remove the route.'}));
   head.style.setProperty('--rc',rcol(k));head.dataset.rt=rt.id;return head}
 function hop(p){const t=p.d==null?'Distance unknown until Google finds this place':'About '+Math.round(p.d)+' km'+(p.low?'. Fuel: about '+Math.round(p.since)+' km since the last fill, over your range':'');return el('li',{className:'hop'+(p.low?' low':''),textContent:t})}
@@ -431,14 +439,8 @@ function side(P=plan(cur)){
   $('sum').textContent=(nr>1?nr+' routes, ':'')+n+(n===1?' stop':' stops')+(P.known&&n>1?', about '+Math.round(P.tot)+' km, arriving about '+clock(P.rows.at(-1).eta):'')+(cur.sample?'. Sample ride, positions approximate':'')+'.'
     +(areasOf(cur).length?'\nCities: '+areasOf(cur).join(', '):'')
     +(prefsOf(cur).length?'\nPrefectures: '+prefsOf(cur).join(', '):'');
-  /* One set of Google Maps links per route; long routes are split into parts */
-  const leg=(l,i,L)=>{const b=el('button',{type:'button',textContent:'Copy link',onclick:async()=>{try{await navigator.clipboard.writeText(l.u);b.textContent='Copied'}catch{const x=el('input',{value:l.u,readOnly:true});x.setAttribute('aria-label','New link');b.replaceWith(x);x.select()}setTimeout(()=>b.textContent='Copy link',1600)}});
-    /* e.g. "Part 1 · 11 points (stops 1–11): Odawara to Hakone" — numbers match the cards and the map */
-    const n1=cur.stops.indexOf(l.first)+1,n2=cur.stops.indexOf(l.last)+1,here=l.from==='Where you are';
-    return el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+' · ':'')+l.n+' points'+(n1&&n2?' (stops '+n1+'–'+n2+')':'')+': '+(here?'Where you are':label(l.first))+' to '+label(l.last)}),el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),b))};
-  $('legs').replaceChildren(...(nr?[]:[el('p',{className:'small',textContent:'Add a route to get Google Maps links.'})]),...cur.routes.flatMap((rt,k)=>{const L=links({...cur,stops:stopsOf(cur,rt),here:k===0&&cur.here});
-    const h=nr>1?el('h3',{className:'lgh',textContent:DIR[rt.dir]+' · '+rname(cur,rt)}):null;if(h)h.style.setProperty('--rc',rcol(k));
-    return [h,...(L.length?L.map(leg):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})])]}));
+  /* The Open in Google Maps buttons are in each route header; this panel keeps only the link settings */
+  $('legs').replaceChildren(el('p',{className:'small',textContent:nr?'Open each route with Open in Google Maps in its header. These settings apply to all routes.':'Add a route to get Google Maps links.'}));
   /* Route tabs: All routes, Route 1, Route 2... A tab shows only that route on the map and in the list. */
   const tb=(id,lab,k,title)=>{const b=el('button',{type:'button',role:'tab','aria-selected':String(tab===id),title,onclick:()=>{tab=id;draw()}},k==null?null:el('i'),lab);if(k!=null)b.style.setProperty('--rc',rcol(k));return b};
   $('legend').replaceChildren(...(nr?[tb('','All routes',null,'Show the whole ride'),...cur.routes.map((rt,k)=>tb(rt.id,'Route '+(k+1)+' '+arrow(rt),k,DIR[rt.dir]+': '+rname(cur,rt)))]:[]),
@@ -729,6 +731,8 @@ $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop']
 /* Paste boxes open only when needed */
 $('newride').onclick=$('newride2').onclick=()=>{msg();$('newmsg').replaceChildren();try{location.hash='new'}catch{}};
 $('cancelnew').onclick=()=>{for(const k of ['link','nname','ndate','nriders'])$(k).value='';$('newmsg').replaceChildren();try{location.hash='trips'}catch{}};
+/* tap outside an open More menu to close it */
+document.addEventListener('click',e=>{document.querySelectorAll('details.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 $('addr').onclick=()=>{try{location.hash='route'}catch{}};
 $('cancelroute').onclick=()=>{try{location.hash='trip'}catch{}};
 $('keepit').onclick=()=>{if(!cur?.draft)return;delete cur.draft;rides.unshift(cur);save(cur);msg();draw()};
