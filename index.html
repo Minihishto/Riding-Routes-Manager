@@ -56,6 +56,14 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 #trips .date{white-space:nowrap}@media(max-width:600px){#trips td,#trips th{padding-inline:5px}#trips table{font-size:14px}#trips .date{white-space:normal;width:78px}}
 #filt{margin-bottom:14px;align-items:flex-end}#filt label{flex:1 1 160px;font-size:14px;font-weight:600}#fcount{flex:1 0 100%}
 #load .fields,#copyform .fields{grid-template-columns:minmax(150px,200px) minmax(0,1fr)}@media(max-width:480px){#load .fields,#copyform .fields{grid-template-columns:minmax(0,1fr)}}
+#cards{list-style:none;margin:0;padding:0;display:none;flex-direction:column;gap:10px}
+.rcard{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-weight:400}
+.rcard:active{transform:scale(.99)}.rc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.rc-top strong{font-size:19px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.chev{font-size:28px;line-height:1;color:var(--soft)}.rc-meta{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rc-meta.nodate{color:var(--soft)}
+.rc-towns{font-size:14px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.rc-count{font-size:14px;font-weight:600}
+@media(max-width:600px){#trips table{display:none}#cards{display:flex}
+  #filt{gap:8px}#filt label{font-size:13px}#filt select{min-height:40px;padding:6px 10px;font-size:15px}
+  header{padding-block:8px}header h1{font-size:26px;gap:10px}header .logo{width:36px}header .out{width:40px;height:40px}}
 #empty{padding-block:28px 60px}#empty svg{display:block;width:100%;height:auto;border-radius:12px}
 #empty p{margin:18px 0 14px;max-width:60ch}
 </style>
@@ -65,7 +73,7 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 <section id="signin" class="wrap" style="padding-block:28px" hidden><p style="margin-bottom:14px">Sign in to see your rides. Only your Google account can open them.</p><button class="go" id="gin">Sign in with Google</button><p id="ginmsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere"></p></section>
 <main id="trips" class="wrap" hidden><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">My rides</h2><button class="go" id="newride">+ New ride</button></div>
 <div class="row" id="filt"><label>Prefecture<select id="fpref"></select></label><label>City<select id="fcity"></select></label><span class="small" id="fcount"></span></div>
-<table><thead><tr><th>Date</th><th>Ride</th><th>Riders</th><th class="num">Stops</th></tr></thead><tbody id="list"></tbody></table></main>
+<table><thead><tr><th>Date</th><th>Ride</th><th>Riders</th><th class="num">Stops</th></tr></thead><tbody id="list"></tbody></table><ul id="cards" aria-label="My rides"></ul></main>
 <main id="newpage" class="wrap" hidden style="padding-block:24px 60px">
 <h2 style="font-size:26px">New ride</h2>
 <p style="margin:8px 0 16px;max-width:60ch">Paste a Google Maps route link. Short links work too. You can add more routes to this ride afterwards.</p>
@@ -394,7 +402,14 @@ function filters(){const P=$('fpref').value,C=$('fcity').value,stops=rides.flatM
   const p=$('fpref').value,c=$('fcity').value;
   return r=>r.stops.some(s=>(!p||s.pref===p)&&(!c||s.area===c))||(!p&&!c)}
 $('fpref').onchange=$('fcity').onchange=()=>table();
-function table(){order();const ok=filters(),shown=rides.filter(ok);
+/* Phone: one card per ride (name, date and riders, towns, stops and routes); the whole card opens the ride */
+function rideCard(r){const n=r.stops.length,nr=(r.routes||[]).length,towns=areasOf(r);
+  return el('li',{},el('button',{type:'button',className:'rcard',onclick:()=>{msg();open(r)}},
+    el('span',{className:'rc-top'},el('strong',{textContent:r.name}),el('span',{className:'chev','aria-hidden':'true',textContent:'›'})),
+    el('span',{className:'rc-meta'+(r.date?'':' nodate'),textContent:'📅 '+(r.date?day(r.date):'No date')+(r.riders?'  ·  👤 '+r.riders:'')}),
+    towns.length?el('span',{className:'rc-towns',textContent:towns.join(' · ')}):null,
+    el('span',{className:'rc-count',textContent:n+(n===1?' stop':' stops')+(nr>1?' · '+nr+' routes':'')})))}
+function table(){order();const ok=filters(),shown=rides.filter(ok);$('cards').replaceChildren(...shown.map(rideCard));
   $('fcount').textContent=shown.length===rides.length?'':shown.length+' of '+rides.length+' rides';
   $('list').replaceChildren(...shown.map(r=>el('tr',{onclick:()=>{msg();open(r)}},el('td',{className:'date'+(r.date?'':' small'),textContent:day(r.date)}),el('td',{},el('button',{type:'button',textContent:r.name}),areasOf(r).length?el('div',{className:'small',textContent:areasOf(r).join(', ')}):null),el('td',{textContent:r.riders||''}),el('td',{className:'num',textContent:r.stops.length},(r.routes||[]).length>1?el('div',{className:'small',textContent:r.routes.length+' routes'}):null))))}
 /* drawing */
