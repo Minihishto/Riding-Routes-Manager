@@ -108,7 +108,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 /* routes inside a ride */
 .route-head{list-style:none;margin:22px 0 10px;padding:12px 14px;border-radius:12px;border-left:8px solid var(--rc,#1450a8);background:light-dark(#e6edf8,#172d58)}
 .route-head:first-child{margin-top:0}.route-head .row{margin-top:8px}.route-head .rname{font-size:19px;font-weight:800;flex:1 1 200px;background:none;border-color:transparent;padding-left:0}.route-head .rname:hover,.route-head .rname:focus{border-color:var(--line);padding-left:10px}
-.route-head button,.route-head .btn{padding:6px 11px;font-size:14px}.route-head .fields{margin-top:8px}.route-head .empty{margin-top:8px}
+.route-head button,.route-head .btn{padding:6px 11px;font-size:14px}.route-head .rm-ask{background:var(--red);border-color:var(--red);color:#fff}.route-head .fields{margin-top:8px}.route-head .empty{margin-top:8px}
 #legend{gap:6px}#legend button{padding:6px 12px;font-size:15px;border-radius:999px}#legend i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--rc);border:2px solid #fff}
 #legend button[aria-selected=true]{background:var(--sign);border-color:var(--sign);color:#fff}
 .lgh{font-size:16px;margin:12px 0 6px;padding-left:10px;border-left:6px solid var(--rc,#1450a8)}
@@ -157,7 +157,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 const $=i=>document.getElementById(i),KINDS=['Stop','Fuel','Food','Coffee','View','Onsen','Shrine or temple','Hotel','Route point'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a.includes('-')?e.setAttribute(a,p[a]):e[a]=p[a];e.append(...k.filter(x=>x!=null));return e};
-let rides=[],cur=null,undo=[],openDetails=new Set(),newRide=false,addRoute=false,tab='';  /* tab: the route shown, '' = all */
+let rides=[],cur=null,undo=[],openDetails=new Set(),newRide=false,addRoute=false,tab='',rmAsk={id:'',until:0};  /* tab: the route shown, '' = all */
 
 /* reading links */
 const dec=s=>{s=s.replace(/\+/g,' ');try{return decodeURIComponent(s)}catch{return s}};
@@ -322,8 +322,11 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,idx=cur.stops.ma
   const km=idx.reduce((a,i)=>a+(P.rows[i].fresh||P.rows[i].first?0:P.rows[i].d||0),0);
   const btn=(t,f,o={})=>el('button',{type:'button',textContent:t,onclick:f,...o});
   const name=el('input',{className:'rname',value:rt.name,placeholder:autoName(S),'aria-label':'Route '+(k+1)+' name',maxLength:120,oninput:e=>{rt.name=e.target.value.trim();save()},onchange:()=>side()});
-  const rm=btn('Remove route',()=>{if(S.length&&!twice(rm,rt.id,'Tap again: remove route and its '+S.length+' stops',()=>'Remove route'))return;
-    change(()=>{cur.stops=cur.stops.filter(s=>s.rt!==rt.id);R.splice(k,1)});say('Route removed. Press Undo to bring it back.')},{hidden:R.length<2});
+  /* Remove needs a second tap within 4 seconds if the route has stops. The first tap is remembered even if the page redraws. */
+  const asked=rmAsk.id===rt.id&&Date.now()<rmAsk.until;
+  const rm=btn(asked?'Tap again: remove route and its '+S.length+(S.length===1?' stop':' stops'):'Remove route',()=>{
+    if(S.length&&!(rmAsk.id===rt.id&&Date.now()<rmAsk.until)){rmAsk={id:rt.id,until:Date.now()+4000};draw();setTimeout(()=>{if(rmAsk.id===rt.id&&Date.now()>=rmAsk.until){rmAsk={id:'',until:0};if(cur)draw()}},4100);return}
+    rmAsk={id:'',until:0};change(()=>{cur.stops=cur.stops.filter(s=>s.rt!==rt.id);R.splice(k,1)});say('Route removed. Press Undo to bring it back.')},{hidden:R.length<2,className:asked?'rm-ask':''});
   const head=el('li',{className:'route-head'},
     el('div',{className:'row',style:'margin-top:0'},name,el('span',{className:'small',textContent:(R.length>1?'Route '+(k+1)+' · ':'')+S.length+(S.length===1?' stop':' stops')+(km?', about '+Math.round(km)+' km':'')})),
     k?el('label',{className:'check'},el('input',{type:'checkbox',checked:!!rt.cont,onchange:e=>change(()=>rt.cont=e.target.checked)}),'Continues from the previous route (time and fuel carry on)'):null,
