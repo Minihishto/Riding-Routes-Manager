@@ -35,7 +35,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 </style>
 <header><div class="wrap">
 <h1>Riding Routes Manager</h1>
-<form class="row" id="load"><input id="link" aria-label="Google Maps link" placeholder="Paste a Google Maps route link" autocomplete="off"><button class="go" id="go">Show my stops</button></form>
+<form class="row" id="load" hidden><input id="link" aria-label="Google Maps link" placeholder="Paste a Google Maps route link" autocomplete="off"><button class="go" id="go">Show my stops</button></form>
 <div id="msg" role="status" hidden></div>
 <details id="gset"><summary>Settings</summary>
 <p id="keep">Your trips are saved in your private Firebase database, so they appear on every device where you sign in.</p>
@@ -383,10 +383,12 @@ const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 /* start */
 /* Called by the Firebase script after you sign in */
 self.rtmStart=async(store,u)=>{Store=store;
-  try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$('wait').hidden=true;
+  try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$('wait').hidden=true;$('load').hidden=false;
     showUse();open(location.hash==='#trip'?last():null);Store.watch(list=>pull(list))}
-  catch(e){$('wait').hidden=true;$('signin').hidden=false;$('gin').hidden=true;
-    $('ginmsg').textContent=e.code==='permission-denied'?'You are signed in, but this account is not allowed to open the trips yet. Your user ID is: '+u.uid:'Your trips could not be opened: '+(e.message||'no connection')+'. Reload the page to try again.'}};
+  catch(e){Store=null;$('wait').hidden=true;$('signin').hidden=false;
+    /* Any account other than the owner's: the database refuses it, so say so and sign it out */
+    if(e.code==='permission-denied'){$('ginmsg').textContent='This app is private. The account '+(u.email||'you used')+' is not allowed, so it was signed out.';return 'denied'}
+    $('gin').hidden=true;$('ginmsg').textContent='Your trips could not be opened: '+(e.message||'no connection')+'. Reload the page to try again.'}};
 self.rtmBeforeSignOut=async()=>{clearTimeout(timer);await flush()};
 self.parseMapsLink=parse;self.makeLinks=links;
 })();
@@ -431,12 +433,12 @@ $('gin').onclick=async()=>{$('ginmsg').textContent='';
     if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')$('ginmsg').textContent='Sign-in did not work: '+(e.code||e.message)}};
 $('out').onclick=async()=>{try{await self.rtmBeforeSignOut()}catch{}await signOut(auth);location.reload()};
 
-let started=false;
+let started=false,denied=false;
 onAuthStateChanged(auth,u=>{
-  if(!u){if(started){location.reload();return}$('wait').hidden=true;$('signin').hidden=false;$('who').textContent='';$('out').hidden=true;return}
+  if(!u){if(started&&!denied){location.reload();return}denied=false;$('wait').hidden=true;$('signin').hidden=false;$('gin').hidden=false;$('who').textContent='';$('out').hidden=true;return}
   if(started)return;started=true;
   $('signin').hidden=true;$('wait').hidden=false;$('who').textContent='Signed in as '+(u.email||u.displayName||'you');$('out').hidden=false;
-  self.rtmStart(makeStore(u.uid),u)});
+  self.rtmStart(makeStore(u.uid),u).then(r=>{if(r==='denied'){denied=true;started=false;signOut(auth)}})});
 </script>
 </body>
 </html>
