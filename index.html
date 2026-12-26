@@ -129,8 +129,8 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #ask p{margin-bottom:18px;font-size:17px;overflow-wrap:anywhere}#ask .row{justify-content:flex-end}#askyes{background:#b3261e;border-color:#b3261e;color:#fff}.route-head .fields{margin-top:8px}.route-head .empty{margin-top:8px}
 /* Lock map position: the map stays at the top of the screen while the stops scroll under it */
 #mapbox{margin:18px 0 6px!important;border-top:4px solid var(--sign);padding-top:14px}
-#cont{width:100%;max-width:420px;margin-bottom:10px}#contout{margin-bottom:12px}#contout:empty{display:none}#contout p{margin-bottom:8px}
-#contout .box{background:var(--panel);border-radius:12px;padding:12px 14px;border-left:6px solid var(--sun)}
+.contbox{margin-top:10px;background:var(--panel);border-radius:12px;padding:12px 14px;border-left:6px solid var(--sun)}.contbox p{margin-bottom:8px}
+.route-head .cont{width:100%;max-width:380px}
 .sep{border:0;border-top:4px solid var(--sign);margin:20px 0 14px}
 .dir{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.dir select{width:auto;min-height:44px;padding:8px 12px;font-size:16px;font-weight:700}
 #rpdir{border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap}#rpdir legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}#rpdir label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
@@ -162,8 +162,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <p class="small" id="sum"></p>
 <div class="fields" id="meta"><label>Ride date<input type="date" id="date"></label><label>Riders<input id="riders" placeholder="Names, separated by commas" autocomplete="off"></label></div>
 <p class="small" id="orig"></p>
-<section id="mapbox"><h2>Ride map</h2>
-<button type="button" class="go" id="cont">📍 Continue from my position</button><div id="contout" role="status"></div><div id="legend" class="row" role="tablist" aria-label="Routes"></div></section>
+<section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes"></div></section>
 <!-- Only this part stays at the top when "Lock map position" is ticked -->
 <div id="mapwrap"><label class="check" id="locklab"><input type="checkbox" id="lockmap"> Lock map position</label><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg></div>
 <section id="wxbox"><h2>Weather</h2>
@@ -345,7 +344,7 @@ const snap=()=>{undo.push(JSON.stringify({stops:cur.stops,routes:cur.routes}));i
 const change=f=>{snap();f();save();draw()};
 const say=t=>{$('note').textContent=t};
 function msg(...n){$('msg').replaceChildren(...n);$('msg').hidden=!n.length}
-function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;if(moved){tab='';wxPick='';$('wxmsg').textContent='';$('contout').replaceChildren()}undo=[];$('undo').hidden=true;say('');keep();sync(r?.draft?DRAFT:'');
+function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;if(moved){tab='';wxPick='';$('wxmsg').textContent='';contRes=null}undo=[];$('undo').hidden=true;say('');keep();sync(r?.draft?DRAFT:'');
   try{if(!!r!==(location.hash==='#trip'))location.hash=r?'trip':'trips'}catch{}
   draw();if(moved)scrollTo(0,0);google_(r)}
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
@@ -413,6 +412,8 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,idx=cur.stops.ma
     k&&!rt.cont?el('div',{className:'fields'},
       el('label',{},'Date',el('input',{type:'date',value:rt.date||'',onchange:e=>{rt.date=e.target.value;save()}})),
       el('label',{},'Leave at',el('input',{type:'time',value:rt.t0||'08:00',onchange:e=>change(()=>rt.t0=e.target.value||'08:00')}))):null,
+    btn('📍 Continue from my position',()=>continueRoute(rt),{className:'go cont',disabled:!S.some(has)||contRes?.rt===rt.id&&contRes.state==='wait'}),
+    contBox(rt),
     el('div',{className:'row'},
       btn('Show on map',()=>focusRoute(rt),{disabled:!S.some(has)}),
       btn('Reverse',()=>change(()=>setRoute(cur,rt,S.slice().reverse())),{disabled:S.length<2}),
@@ -467,21 +468,26 @@ function aheadOf(list,p){const idx=list.map((s,i)=>i).filter(i=>has(list[i]));if
     else if(n===0&&r.t===0&&km(p,a)>=0.2)next=idx[0];         /* not at the start yet */
     best={d:r.d,next}}
   return best}
-$('cont').onclick=()=>{if(!cur)return;const out=$('contout'),put=(...n)=>out.replaceChildren(el('div',{className:'box'},...n));
-  if(!navigator.geolocation){put(el('p',{textContent:'This browser cannot find your position.'}));return}
-  const rt=tab&&cur.routes.find(x=>x.id===tab),list=rt?stopsOf(cur,rt):cur.stops;
-  if(!list.some(has)){put(el('p',{textContent:'The stops have no map positions yet, so the app cannot tell where you are on the route.'}));return}
-  $('cont').disabled=true;put(el('p',{textContent:'Finding your position…'}));
-  navigator.geolocation.getCurrentPosition(pos=>{$('cont').disabled=false;const p={lat:pos.coords.latitude,lng:pos.coords.longitude},a=aheadOf(list,p);
-    const left=list.slice(a.next);if(!left.length){put(el('p',{textContent:'You have reached the last stop'+(rt?' of this route':'')+'. Nothing left to ride.'}));return}
-    const L=links({...cur,stops:left,here:true}),no=s=>cur.stops.indexOf(s)+1;
-    put(el('p',{},el('strong',{textContent:'Next: stop '+no(left[0])+', '+label(left[0])+'. '}),left.length+(left.length===1?' stop':' stops')+' left'+(rt?' on '+rname(cur,rt):'')+'.'),
-      a.d>2?el('p',{className:'small',textContent:'You are about '+Math.round(a.d)+' km from the route line.'}):null,
-      ...L.map((l,i)=>el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+' · ':'')+'From your location to stop '+no(l.last)+', '+label(l.last)+' ('+l.n+' points)'}),
-        el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),
-          el('button',{type:'button',textContent:'Close',onclick:()=>out.replaceChildren()})))))},
-    err=>{$('cont').disabled=false;put(el('p',{textContent:err.code===1?'Location is blocked. Allow location for this site in your browser settings, then try again.':'Your position could not be found. Try again in the open sky.'}))},
-    {enableHighAccuracy:true,timeout:15000,maximumAge:30000})};
+/* The result of "Continue from my position" for one route: shown under that route's header until closed */
+let contRes=null;  /* {rt, state:'wait'|'msg'|'ok', text, left:[stops], d} */
+function continueRoute(rt){if(!cur)return;
+  const list=stopsOf(cur,rt),show=o=>{contRes={rt:rt.id,...o};draw()};
+  if(!navigator.geolocation){show({state:'msg',text:'This browser cannot find your position.'});return}
+  if(!list.some(has)){show({state:'msg',text:'The stops of this route have no map positions yet, so the app cannot tell where you are on it.'});return}
+  show({state:'wait',text:'Finding your position…'});
+  navigator.geolocation.getCurrentPosition(pos=>{const p={lat:pos.coords.latitude,lng:pos.coords.longitude},a=aheadOf(list,p),left=list.slice(a.next);
+      show(left.length?{state:'ok',left,d:a.d}:{state:'msg',text:'You have reached the last stop of this route. Nothing left to ride.'})},
+    err=>show({state:'msg',text:err.code===1?'Location is blocked. Allow location for this site in your browser settings, then try again.':'Your position could not be found. Try again in the open sky.'}),
+    {enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
+function contBox(rt){if(contRes?.rt!==rt.id)return null;const close=el('button',{type:'button',textContent:'Close',onclick:()=>{contRes=null;draw()}});
+  if(contRes.state!=='ok')return el('div',{className:'contbox',role:'status'},el('p',{textContent:contRes.text}),contRes.state==='msg'?close:null);
+  const left=contRes.left.filter(s=>cur.stops.includes(s));if(!left.length){contRes=null;return null}
+  const L=links({...cur,stops:left,here:true}),no=s=>cur.stops.indexOf(s)+1;
+  return el('div',{className:'contbox',role:'status'},
+    el('p',{},el('strong',{textContent:'Next: stop '+no(left[0])+', '+label(left[0])+'. '}),left.length+(left.length===1?' stop':' stops')+' left on this route.'),
+    contRes.d>2?el('p',{className:'small',textContent:'You are about '+Math.round(contRes.d)+' km from the route line.'}):null,
+    ...L.map((l,i)=>el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+' · ':'')+'From your location to stop '+no(l.last)+', '+label(l.last)+' ('+l.n+' points)'}),
+      el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),i===L.length-1?close:null))))}
 
 /* Lock map position. While locked, the stop card at the top of the list is outlined and its pin is enlarged on the map. */
 const pinOf=new Map();let onPin='';
