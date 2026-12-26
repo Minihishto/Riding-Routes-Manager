@@ -126,7 +126,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <p class="small" id="sum"></p>
 <div class="fields" id="meta"><label>Ride date<input type="date" id="date"></label><label>Riders<input id="riders" placeholder="Names, separated by commas" autocomplete="off"></label></div>
 <p class="small" id="orig"></p>
-<section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes" style="margin-bottom:10px"></div><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg><p class="small" style="margin-top:6px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap.</p></section>
+<section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes" style="margin-bottom:10px"></div><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg><p class="small" style="margin-top:6px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p></section>
 <div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" disabled>Undo</button></div>
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
@@ -315,7 +315,7 @@ function draw(){
   for(const k of ['t0','kmh','tank','cap','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren();
   for(const k of ['here','exact','hwy','toll'])$(k).checked=!!cur[k];
-  const P=plan(cur),items=[];if(!cur.routes.some(rt=>rt.id===tab))tab='';
+  const P=plan(cur),items=[];weather(cur,P);if(!cur.routes.some(rt=>rt.id===tab))tab='';
   cur.routes.forEach((rt,k)=>{if(tab&&rt.id!==tab)return;items.push(routeHead(rt,k,P));
     cur.stops.forEach((s,i)=>{if(s.rt!==rt.id)return;if(i&&!P.rows[i].fresh)items.push(hop(P.rows[i]));items.push(card(s,i,P.rows[i]))})});
   $('stops').replaceChildren(...items);
@@ -405,7 +405,7 @@ function card(s,i,p){
     f('Type',el('select',{id:'k-'+s.id,onchange:e=>change(()=>s.kind=e.target.value)},...KINDS.map(k=>el('option',{textContent:k,value:k,selected:k===s.kind})))),
     f('Stay, minutes',el('input',{type:'number',min:0,max:1440,value:s.stay||0,id:'s-'+s.id,onchange:e=>change(()=>s.stay=Math.max(0,+e.target.value||0))})),
     f('Notes',el('textarea',{rows:2,value:s.note||'',id:'o-'+s.id,oninput:e=>set('note',e.target.value)}),'wide')));
-  const li=el('li',{className:'stop'},el('div',{className:'ctl'},grip,up('↑',-1,'Move stop '+(i+1)+' up'),up('↓',1,'Move stop '+(i+1)+' down'),el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}})),el('div',{},el('h3',{},el('a',{href:place,target:'_blank',rel:'noopener',textContent:s.title||g.name||(xy(s.name)?s.name:short(s.name))})),biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')})),
+  const li=el('li',{className:'stop'},el('div',{className:'ctl'},grip,up('↑',-1,'Move stop '+(i+1)+' up'),up('↓',1,'Move stop '+(i+1)+' down'),el('button',{type:'button',className:'rm',textContent:'✕',title:'Remove','aria-label':'Remove stop '+(i+1),onclick:()=>{change(()=>cur.stops.splice(i,1));say('Stop removed. Press Undo to bring it back.')}})),el('div',{},el('h3',{},el('a',{href:place,target:'_blank',rel:'noopener',textContent:s.title||g.name||(xy(s.name)?s.name:short(s.name))})),biz,el('p',{className:'small',textContent:[s.area&&s.kind!=='Route point'&&s.area+(s.pref&&s.pref!==s.area?', '+s.pref:''),s.kind!=='Stop'&&s.kind,p.eta!=null&&(i?'Arrive about ':'Leave ')+clock(p.eta),s.stay&&'stay '+s.stay+' min'].filter(Boolean).join(', ')}),wxText(s)?el('p',{className:'small',textContent:wxText(s)}):null),
     el('div',{className:'body'},
       g.img?el('figure',{},el('a',{href:place,target:'_blank',rel:'noopener'},el('img',{src:g.img,alt:'Google Maps photo of '+(s.title||short(s.name)),onerror:e=>e.target.closest('figure').replaceWith(noimg(s,{}))})),el('figcaption',{},'Google Maps photo'+(g.by?' by ':''),g.by?el('a',{href:/^(https:)?\/\//.test(g.byUrl||'')?g.byUrl.replace(/^\/\//,'https://'):place,target:'_blank',rel:'noopener',textContent:g.by}):'')):s.kind==='Route point'?null:noimg(s,g),
       desc?el('p',{},desc,/^https:\/\//.test(s.url||'')?el('a',{href:s.url,target:'_blank',rel:'noopener',textContent:' Source'}):''):null,g.hours?el('p',{className:'small',textContent:'Hours '+g.hours}):null,s.checked&&!live&&s.rating?el('p',{className:'small',textContent:'Google rating checked '+s.checked}):null,s.note&&!openDetails.has(s.id)?el('p',{className:'small',textContent:'Note: '+s.note}):null,
@@ -448,6 +448,45 @@ async function runArea(){if(areaBusy||Date.now()<areaPause)return;areaBusy=true;
     else if(!cur&&lastOne&&document.activeElement?.tagName!=='SELECT')table();  /* refresh the list and filters */
     await new Promise(ok=>setTimeout(ok,1100))}}
   finally{areaBusy=false}}
+
+/* Weather from Open-Meteo (free, no key). Looked up when you open a ride, never saved.
+   With a date: the weather at each stop for the hour you arrive (forecast up to 16 days ahead, history for past rides).
+   Without a date: the weather right now. */
+const WX=new Map();let wxKey='',wxAt=0;
+const WMO={0:['☀️','clear'],1:['🌤','mostly clear'],2:['⛅','partly cloudy'],3:['☁️','cloudy'],45:['🌫','fog'],48:['🌫','freezing fog'],
+  51:['🌦','light drizzle'],53:['🌦','drizzle'],55:['🌧','heavy drizzle'],56:['🌧','freezing drizzle'],57:['🌧','freezing drizzle'],
+  61:['🌦','light rain'],63:['🌧','rain'],65:['🌧','heavy rain'],66:['🌧','freezing rain'],67:['🌧','freezing rain'],
+  71:['🌨','light snow'],73:['🌨','snow'],75:['❄️','heavy snow'],77:['🌨','snow grains'],80:['🌦','light showers'],81:['🌧','showers'],82:['⛈','heavy showers'],
+  85:['🌨','snow showers'],86:['❄️','heavy snow showers'],95:['⛈','thunderstorm'],96:['⛈','thunderstorm with hail'],99:['⛈','thunderstorm with hail']};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+n))};
+const daysFrom=(a,b)=>{const p=s=>{const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)};
+/* When you are at each stop: the route's date (a route that continues uses the date before it) plus the arrival time */
+function wxWhen(r,P){let d=/^\d{4}-\d\d-\d\d$/.test(r.date||'')?r.date:'';const rd={};
+  r.routes.forEach((rt,k)=>{if(k&&!rt.cont&&/^\d{4}-\d\d-\d\d$/.test(rt.date||''))d=rt.date;rd[rt.id]=d});
+  return r.stops.map((s,i)=>{const b=rd[s.rt],eta=P.rows[i]?.eta;if(!b)return {now:true};const m=eta==null?12*60:eta;
+    return {date:addDays(b,Math.floor(m/1440)),hour:Math.floor((m%1440)/60)}})}
+async function weather(r,P){if(!r)return;const today=ymd(new Date()),when=wxWhen(r,P),groups={now:[],fc:[],old:[]};
+  r.stops.forEach((s,i)=>{if(!has(s)||s.kind==='Route point')return;const w=when[i];
+    if(w.now)groups.now.push({s,w});else{const ahead=daysFrom(today,w.date);if(ahead>15){WX.set(s.id,{none:true});return}groups[ahead<-80?'old':'fc'].push({s,w})}});
+  const key=JSON.stringify(Object.values(groups).map(g=>g.map(x=>[x.s.lat.toFixed(2),x.s.lng.toFixed(2),x.w.date,x.w.hour])));
+  if(key===wxKey&&Date.now()-wxAt<30*60000)return;wxKey=key;wxAt=Date.now();
+  const get=async(list,base,extra)=>{if(!list.length)return;
+    const pts=[...new Set(list.map(x=>x.s.lat.toFixed(2)+','+x.s.lng.toFixed(2)))].slice(0,100),dates=list.map(x=>x.w.date).filter(Boolean).sort();
+    const url=base+'?latitude='+pts.map(p=>p.split(',')[0]).join(',')+'&longitude='+pts.map(p=>p.split(',')[1]).join(',')+'&timezone=auto'+extra+(dates.length?'&start_date='+dates[0]+'&end_date='+dates.at(-1):'');
+    const res=await fetch(url);if(!res.ok)throw new Error('weather '+res.status);let j=await res.json();if(!Array.isArray(j))j=[j];
+    for(const {s,w} of list){const n=pts.indexOf(s.lat.toFixed(2)+','+s.lng.toFixed(2)),o=j[n];if(!o)continue;
+      if(w.now&&o.current)WX.set(s.id,{t:o.current.temperature_2m,code:o.current.weather_code,now:true});
+      else if(o.hourly){const h=o.hourly.time.indexOf(w.date+'T'+String(w.hour).padStart(2,'0')+':00');
+        if(h>=0)WX.set(s.id,{t:o.hourly.temperature_2m[h],code:o.hourly.weather_code[h],pop:o.hourly.precipitation_probability?.[h],past:w.date<today})}}};
+  try{await Promise.all([
+    get(groups.now,'https://api.open-meteo.com/v1/forecast','&current=temperature_2m,weather_code'),
+    get(groups.fc,'https://api.open-meteo.com/v1/forecast','&hourly=temperature_2m,weather_code,precipitation_probability'),
+    get(groups.old,'https://archive-api.open-meteo.com/v1/archive','&hourly=temperature_2m,weather_code')])}
+  catch{wxKey=''}  /* offline: try again next time */
+  if(cur===r){const f=document.activeElement;if($('ride').contains(f)&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))f.addEventListener('blur',()=>setTimeout(draw),{once:true});else draw()}}
+const wxText=s=>{const w=WX.get(s.id);if(!w)return '';if(w.none)return '🌡 No forecast yet (more than 16 days ahead)';if(typeof w.t!=='number')return '';
+  const [e,lab]=WMO[w.code]||['🌡',''];return e+' '+Math.round(w.t)+'°C'+(lab?', '+lab:'')+(typeof w.pop==='number'&&w.pop>0?', '+w.pop+'% chance of rain':'')+(w.now?' (now)':w.past?' (that day)':'')};
 
 /* Google photos, stars and hours: shown live, never saved. Only the place ID is saved. Not set up yet: comes in the last step. */
 const G=new Map();let KEY=false,used=0,LIMIT=900;
