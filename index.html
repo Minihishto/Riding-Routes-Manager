@@ -414,12 +414,13 @@ function rideCard(r){const n=r.stops.length,nr=(r.routes||[]).length,towns=areas
     el('span',{className:'rc-top'},el('strong',{textContent:r.name}),el('span',{className:'chev','aria-hidden':'true',textContent:'›'})),
     el('span',{className:'rc-meta'+(r.date?'':' nodate'),textContent:'📅 '+(r.date?day(r.date):'No date')}),
     r.riders?el('span',{className:'rc-riders',textContent:'👤 '+r.riders}):null,
-    towns.length?el('span',{className:'rc-towns',textContent:towns.join(' · ')}):null,
+    towns.length?el('span',{className:'rc-towns',textContent:'Cities: '+towns.join(', ')}):null,
+    prefsOf(r).length?el('span',{className:'rc-towns',textContent:'Prefectures: '+prefsOf(r).join(', ')}):null,
     notePeek(r)?el('span',{className:'rc-note',textContent:'📝 '+notePeek(r)}):null,
     el('span',{className:'rc-count',textContent:n+(n===1?' stop':' stops')+(nr>1?' · '+nr+' routes':'')})))}
 function table(){order();const ok=filters(),shown=rides.filter(ok);$('cards').replaceChildren(...shown.map(rideCard));
   $('fcount').textContent=shown.length===rides.length?'':shown.length+' of '+rides.length+' rides';
-  $('list').replaceChildren(...shown.map(r=>el('tr',{onclick:()=>{msg();open(r)}},el('td',{className:'date'+(r.date?'':' small'),textContent:day(r.date)}),el('td',{},el('button',{type:'button',textContent:r.name}),areasOf(r).length?el('div',{className:'small',textContent:areasOf(r).join(', ')}):null,notePeek(r)?el('div',{className:'small rnote',textContent:'📝 '+notePeek(r)}):null),el('td',{textContent:r.riders||''}),el('td',{className:'num',textContent:r.stops.length},(r.routes||[]).length>1?el('div',{className:'small',textContent:r.routes.length+' routes'}):null))))}
+  $('list').replaceChildren(...shown.map(r=>el('tr',{onclick:()=>{msg();open(r)}},el('td',{className:'date'+(r.date?'':' small'),textContent:day(r.date)}),el('td',{},el('button',{type:'button',textContent:r.name}),areasOf(r).length?el('div',{className:'small',textContent:'Cities: '+areasOf(r).join(', ')}):null,prefsOf(r).length?el('div',{className:'small',textContent:'Prefectures: '+prefsOf(r).join(', ')}):null,notePeek(r)?el('div',{className:'small rnote',textContent:'📝 '+notePeek(r)}):null),el('td',{textContent:r.riders||''}),el('td',{className:'num',textContent:r.stops.length},(r.routes||[]).length>1?el('div',{className:'small',textContent:r.routes.length+' routes'}):null))))}
 /* drawing */
 function draw(){
   cur?.stops.forEach(s=>hold(s,G.get(s.id)));
