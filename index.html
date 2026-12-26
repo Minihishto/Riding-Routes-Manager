@@ -67,7 +67,11 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <main id="newpage" class="wrap" hidden style="padding-block:24px 60px">
 <h2 style="font-size:26px">New ride</h2>
 <p style="margin:8px 0 16px;max-width:60ch">Paste a Google Maps route link. Short links work too. You can add more routes to this ride afterwards.</p>
-<form class="row" id="load"><input id="link" style="flex:1 1 260px" aria-label="Google Maps link" placeholder="Paste a Google Maps route link" autocomplete="off"><button class="go" id="go">Show my stops</button><button type="button" id="cancelnew">Cancel</button></form>
+<form id="load">
+<div class="fields" style="max-width:760px"><label class="wide">Ride name<input id="nname" maxlength="200" placeholder="Leave empty to name it from the first and last stop" autocomplete="off"></label>
+<label>Date<input type="date" id="ndate"></label><label>Riders<input id="nriders" maxlength="300" placeholder="Names, separated by commas" autocomplete="off"></label>
+<label class="wide">Google Maps route link<input id="link" placeholder="Paste a Google Maps route link" autocomplete="off"></label></div>
+<div class="row" style="margin-top:14px"><button class="go" id="go">Show my stops</button><button type="button" id="cancelnew">Cancel</button></div></form>
 <div id="newmsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere" role="status"></div>
 </main>
 <main id="empty" class="wrap" hidden>
@@ -264,7 +268,7 @@ const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}retur
 addEventListener('hashchange',()=>{if(!ready)return;const h=location.hash;
   if(h==='#trip'){if(!cur){const r=last();if(r)open(r)}return}
   if(cur){if(cur.draft){try{location.hash='trip'}catch{}msg('This ride is not saved yet. Press Save ride, or Discard.');return}msg();open(null)}
-  const n=h==='#new';if(n!==newRide){newRide=n;draw();scrollTo(0,0);if(n)$('link').focus()}});
+  const n=h==='#new';if(n!==newRide){newRide=n;draw();scrollTo(0,0);if(n)$('nname').focus()}});
 const blank=o=>({id:uid(),name:'New ride',stops:[],t0:'08:00',kmh:40,tank:250,cap:9,date:'',riders:'',source:'',here:false,exact:false,hwy:false,toll:false,status:'ready',...o});
 const short=n=>xy(n)?'Map point':n.replace(/^日本[、,]?\s*(〒[\d-]+\s*)?/,'').split(/[,、]/)[0].trim().slice(0,40);
 
@@ -464,7 +468,8 @@ $('load').onsubmit=async e=>{e.preventDefault();if(!ready)return;const t=$('link
   const L=await longLink(t);$('go').disabled=false;nm();if(!L)return;
   if(!L.raw){nm(...shortHelp(L.short,L.err));return}
   const p=parse(L.raw);if(!p){nm('No stops found in that. Paste a Google Maps directions link.');return}
-  msg();$('link').value='';const r=rideFrom(p,L.short||L.raw);open(r);say(pointsNote(p)||'Stops loaded.')};
+  msg();const r=rideFrom(p,L.short||L.raw),nn=$('nname').value.trim();if(nn)r.name=nn;r.date=$('ndate').value;r.riders=$('nriders').value.trim().slice(0,300);
+  for(const k of ['link','nname','ndate','nriders'])$(k).value='';open(r);say(pointsNote(p)||'Stops loaded.')};
 $('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const t=$('newroute').value;if(!t.trim())return;const out=$('routemsg');
   const btn=$('addroute').querySelector('button');btn.disabled=true;out.replaceChildren('Reading the link');
   const L=await longLink(t);btn.disabled=false;out.replaceChildren();if(!L)return;
@@ -480,7 +485,7 @@ $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop']
     ...[S[4],S[0]].map(([n,lat,lng,kind])=>mk(n,{lat,lng,src:'approx',kind,rt:back.id}))]});open(r)};
 /* Paste boxes open only when needed */
 $('newride').onclick=$('newride2').onclick=()=>{msg();$('newmsg').replaceChildren();try{location.hash='new'}catch{}};
-$('cancelnew').onclick=()=>{$('link').value='';$('newmsg').replaceChildren();try{location.hash='trips'}catch{}};
+$('cancelnew').onclick=()=>{for(const k of ['link','nname','ndate','nriders'])$(k).value='';$('newmsg').replaceChildren();try{location.hash='trips'}catch{}};
 function routeForm(show){$('addroute').hidden=!show;$('addr').hidden=show;if(!show){$('newroute').value='';$('routemsg').replaceChildren()}else $('newroute').focus()}
 $('addr').onclick=()=>routeForm(true);
 $('cancelroute').onclick=()=>routeForm(false);
