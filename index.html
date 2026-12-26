@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Riding Routes Manager</title>
+<title>Road Book</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1450a8">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -28,13 +33,13 @@ button:disabled{opacity:.45;cursor:default}
 <body>
 <style>
 header{background:var(--sign);color:#fff;padding-block:24px}
-header h1{font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:800}
+header h1{font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:800;display:flex;align-items:center;gap:14px}header .logo{width:clamp(44px,8vw,56px);height:auto;border-radius:12px;box-shadow:0 2px 8px #0006}
 header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-bottom:40px}#gset{max-width:520px}#gset summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;color:var(--link)}#gset summary::before{content:'⚙';margin-right:8px}#gset[open]{background:var(--panel);border-radius:12px;padding:6px 14px 14px}#gset p{font-size:15px;max-width:70ch;margin-top:6px}header #link{flex:1 1 260px;background:#fff;color:#0d1c38;border:0}
 #msg{margin-top:12px;padding:12px 14px;border-radius:8px;background:#fff;color:#0d1c38}
 #msg a{color:#1450a8;overflow-wrap:anywhere}#msg ol,#newmsg ol,#routemsg ol{margin:6px 0 0;padding-left:20px}
 </style>
 <header><div class="wrap">
-<h1>Riding Routes Manager</h1>
+<h1><img src="icons/icon-192.png" alt="" class="logo" width="56" height="56">Road Book</h1>
 <div id="msg" role="status" hidden></div>
 </div></header>
 
