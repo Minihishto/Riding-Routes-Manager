@@ -212,7 +212,8 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 <div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" hidden title="Take back your last change to the stops">↶ Undo last change</button></div>
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
-<form class="row" id="add" style="margin-top:16px"><input id="newstop" style="flex:1 1 200px" aria-label="New stop" placeholder="Add a stop to the last route: name, address or lat, long"><button>Add stop</button></form>
+<form class="row" id="add" style="margin-top:16px"><input id="newstop" style="flex:1 1 200px" aria-label="Google Maps link of the stop to add" placeholder="Paste a Google Maps link to add a stop" autocomplete="off"><button>Add stop</button></form>
+<div id="addmsg" class="small" style="margin-top:6px;overflow-wrap:anywhere" role="status"></div>
 <section id="rnotes"><h2 class="secth">Riding notes</h2><textarea id="rnotetext" rows="6" maxlength="5000" placeholder="Meeting point, fuel plan, things to bring, anything for this ride" aria-label="Riding notes"></textarea></section>
 </div>
 </main>
@@ -283,7 +284,8 @@ function parse0(raw){
       w?.filter(k=>k.id===3&&k.kids).forEach(v=>{const c=pt(kid(v.kids,1));if(c)r.stops.push(mk(c.lat.toFixed(5)+', '+c.lng.toFixed(5),{...c,kind:'Route point'}))})});
     return r.stops.length?r:null}
   const m=/\/place\/([^/]+)/.exec(p);
-  if(m){const c=/!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(dec(p));r.stops.push(mk(dec(m[1]),c?{lat:+c[1],lng:+c[2],src:'link'}:{}));return r}
+  if(m){const c=/!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(dec(p)),h=/!1s0x[0-9a-f]+:(0x[0-9a-f]+)/i.exec(dec(p));  /* exact position and Google's place id */
+    r.stops.push(mk(dec(m[1]),{...(c?{lat:+c[1],lng:+c[2],src:'link'}:{}),...(h&&BigInt(h[1])>9999n?{cid:BigInt(h[1]).toString()}:{})}));return r}
   return null}
 
 /* sums */
@@ -427,6 +429,7 @@ function draw(){
   needArea(cur);
   $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete';
   if(document.activeElement!==$('name'))$('name').value=cur.name;
+  {const rt=cur.routes.find(r=>r.id===tab)||cur.routes.at(-1);$('newstop').placeholder='Paste a Google Maps link to add a stop'+(rt&&cur.routes.length>1?' to '+rname(cur,rt):'')}
   if(document.activeElement!==$('rnotetext'))$('rnotetext').value=cur.rnotes||'';
   for(const k of ['t0','kmh','tank','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren();
@@ -803,7 +806,19 @@ $('date').onchange=e=>{cur.date=e.target.value;save();draw()};
 $('rnotetext').oninput=e=>{if(!cur)return;cur.rnotes=e.target.value.slice(0,5000);save()};
 $('riders').oninput=e=>{cur.riders=e.target.value.slice(0,300);save()};
 $('undo').onclick=()=>{if(!undo.length)return;const u=JSON.parse(undo.pop());cur.stops=u.stops;cur.routes=u.routes;norm(cur);$('undo').hidden=!undo.length;save();draw()};
-$('add').onsubmit=e=>{e.preventDefault();const v=$('newstop').value.trim();if(!v)return;const p=/^https?:/.test(v)?parse(v):null;if(/^https?:/.test(v)&&!p){say('Paste a long Google Maps link, or type the name.');return}if(!cur.routes.length)cur.routes.push(newRoute());const rt=cur.routes.at(-1),add=p?p.stops:[mk(v)];add.forEach(s=>s.rt=rt.id);change(()=>{cur.stops.push(...add);norm(cur)});$('newstop').value='';google_(cur)};
+/* Add stop: Google Maps links only (place or route, short or long), so every stop has its real name and exact position.
+   It goes into the open route tab, or the last route on "All routes". */
+$('add').onsubmit=async e=>{e.preventDefault();if(!cur)return;const v=$('newstop').value.trim(),out=$('addmsg');if(!v)return;
+  const how='Please paste a Google Maps link. In Google Maps, open the place, tap Share, then Copy link.';
+  if(!/https?:\/\/\S*(google\.|goo\.gl)/i.test(v)){out.textContent=how;return}
+  const btn=$('add').querySelector('button');btn.disabled=true;out.textContent='Reading the link';
+  const L=await longLink(v);btn.disabled=false;out.textContent='';if(!L)return;
+  if(!L.raw){out.replaceChildren(...shortHelp(L.short,L.err));return}
+  const p=parse(L.raw);if(!p){out.textContent='No place found in that link. '+how;return}
+  if(!cur.routes.length)cur.routes.push(newRoute());
+  const rt=cur.routes.find(x=>x.id===tab)||cur.routes.at(-1);p.stops.forEach(s=>s.rt=rt.id);
+  change(()=>{cur.stops.push(...p.stops);norm(cur)});$('newstop').value='';
+  say((p.stops.length===1?'Stop "'+label(p.stops[0])+'" added':p.stops.length+' stops added')+' to '+rname(cur,rt)+'.');google_(cur)};
 for(const k of ['t0','kmh','tank'])$(k).onchange=e=>{cur[k]=k==='t0'?e.target.value||'08:00':Math.max(1,+e.target.value||0);save();draw()};
 const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 
