@@ -99,6 +99,7 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 <style>
 #ride{padding-block:20px 70px;display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}
 #ride{max-width:980px}
+#rnotes{margin-top:24px;background:var(--panel);border-radius:14px;padding:14px 16px;border-top:4px solid var(--sign)}#rnotes textarea{resize:vertical;min-height:120px}
 #settings{border-top:4px solid var(--sign);padding-top:14px;margin-top:14px}#meta2{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
 #name{font-size:24px;font-weight:800;border-color:transparent;padding-left:0;background:none}#name:hover,#name:focus{border-color:var(--line);padding-left:10px}
 @media(max-width:600px){#meta{grid-template-columns:minmax(0,1fr)}}  /* phone: ride date and riders on separate rows */
@@ -213,6 +214,7 @@ header .row{margin-top:16px}#acct{display:flex;justify-content:flex-end;padding-
 <ol id="stops"></ol>
 <form class="row" id="add" style="margin-top:16px"><input id="newstop" style="flex:1 1 200px" aria-label="New stop" placeholder="Add a stop to the last route: name, address or lat, long"><button>Add stop</button></form>
 <button type="button" class="go" id="addr" style="margin-top:16px">+ Add route</button>
+<section id="rnotes"><h2 class="secth">Riding notes</h2><textarea id="rnotetext" rows="6" maxlength="5000" placeholder="Meeting point, fuel plan, things to bring, anything for this ride" aria-label="Riding notes"></textarea></section>
 </div>
 </main>
 
@@ -426,6 +428,7 @@ function draw(){
   needArea(cur);
   $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete';
   if(document.activeElement!==$('name'))$('name').value=cur.name;
+  if(document.activeElement!==$('rnotetext'))$('rnotetext').value=cur.rnotes||'';
   for(const k of ['t0','kmh','tank','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren();
   if(document.activeElement!==$('wxdate'))$('wxdate').value=wxPick||(isDay(cur.date)?cur.date:'');
@@ -798,6 +801,8 @@ $('del').onclick=async()=>{if(!cur)return;const d=!!cur.draft;
   const id=cur.id;rides=rides.filter(r=>r.id!==id);delete base[id];keep();Store.remove(id).then(()=>sync('Ride deleted'),()=>msg('The ride could not be deleted. Reload the page and try again.'));msg();open(null)};
 $('name').oninput=e=>{cur.name=e.target.value||'Untitled ride';save()};
 $('date').onchange=e=>{cur.date=e.target.value;save();draw()};
+/* Riding notes for the whole ride, saved as you type */
+$('rnotetext').oninput=e=>{if(!cur)return;cur.rnotes=e.target.value.slice(0,5000);save()};
 $('riders').oninput=e=>{cur.riders=e.target.value.slice(0,300);save()};
 $('undo').onclick=()=>{if(!undo.length)return;const u=JSON.parse(undo.pop());cur.stops=u.stops;cur.routes=u.routes;norm(cur);$('undo').hidden=!undo.length;save();draw()};
 $('add').onsubmit=e=>{e.preventDefault();const v=$('newstop').value.trim();if(!v)return;const p=/^https?:/.test(v)?parse(v):null;if(/^https?:/.test(v)&&!p){say('Paste a long Google Maps link, or type the name.');return}if(!cur.routes.length)cur.routes.push(newRoute());const rt=cur.routes.at(-1),add=p?p.stops:[mk(v)];add.forEach(s=>s.rt=rt.id);change(()=>{cur.stops.push(...add);norm(cur)});$('newstop').value='';google_(cur)};
