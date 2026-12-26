@@ -146,6 +146,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 /* collapsed route: hide everything except the name row and the summary row */
 .route-head .fold{flex:none;width:42px;min-height:42px;padding:0;font-size:18px;margin-left:auto}
 .route-head.folded>*:not(:nth-child(-n+2)){display:none}
+.secth{font-size:20px;margin-bottom:10px}
 .sep{border:0;border-top:4px solid var(--sign);margin:20px 0 14px}
 .dir{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.dir select{width:auto;min-height:44px;padding:8px 12px;font-size:16px;font-weight:700}
 #rpdir{border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap}#rpdir legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}#rpdir label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
@@ -180,11 +181,12 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <section id="mapbox"><h2>Ride map</h2><div id="legend" class="row" role="tablist" aria-label="Routes"></div></section>
 <!-- Only this part stays at the top when "Lock map position" is ticked -->
 <div id="mapwrap"><label class="check" id="locklab"><input type="checkbox" id="lockmap"> Lock map position</label><div id="osm" role="region" aria-label="Map of your stops" hidden></div><svg id="map" role="img" aria-label="Stops in riding order"></svg></div>
-<section id="wxbox"><h2>Weather</h2>
+<section id="wxbox"><h2>Weather Forecast</h2>
 <div class="row" id="wxbar"><label class="rt">Route<select id="wxroute"></select></label><label>Weather for<input type="date" id="wxdate"></label><label class="t0">Leave at<input type="time" id="wxt0"></label><button type="button" id="wxgo">Show weather</button><span class="small" id="wxmsg" role="status"></span></div>
 <div id="wxstrip" class="hours" aria-label="Weather along the ride, hour by hour"></div></section>
 <p class="small mapnote" style="margin:6px 0 18px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
 <hr class="sep">
+<h2 class="secth">Route Details</h2>
 <div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" hidden title="Take back your last change to the stops">↶ Undo last change</button></div>
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
