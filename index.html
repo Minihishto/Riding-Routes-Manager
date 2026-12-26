@@ -203,7 +203,6 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <p style="margin:8px 0 16px;max-width:60ch">Paste a Google Maps route link. Short links work too. The route is added at the end of the ride.</p>
 <form id="addroute"><div class="fields" style="max-width:760px">
 <fieldset id="rpdir" class="wide"><legend>This route is</legend><label><input type="radio" name="rpdir" value="go"> Departure ➡</label><label><input type="radio" name="rpdir" value="back"> Return ⬅</label></fieldset>
-<label class="wide">Route name<input id="rpname" maxlength="120" placeholder="Leave empty to name it from the first and last stop" autocomplete="off"></label>
 <label class="wide">Google Maps route link<input id="newroute" placeholder="Paste a Google Maps route link" autocomplete="off"></label></div>
 <div class="row" style="margin-top:14px"><button class="go">Add route</button><button type="button" id="cancelroute">Cancel</button></div></form>
 <div id="routemsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere" role="status"></div>
@@ -359,8 +358,8 @@ function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;ad
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
 /* The address ends with #trips (list), #new (New ride page) or #trip (a ride), so the phone's Back button works */
 addEventListener('hashchange',()=>{if(!ready)return;const h=location.hash;
-  if(h==='#route'){if(cur&&!addRoute){addRoute=true;$('routemsg').replaceChildren();draw();scrollTo(0,0);$('rpname').focus()}return}  /* the Add route page */
-  if(addRoute){addRoute=false;for(const k of ['rpname','newroute'])$(k).value='';document.querySelectorAll('input[name=rpdir]').forEach(x=>x.checked=false);draw();scrollTo(0,0)}
+  if(h==='#route'){if(cur&&!addRoute){addRoute=true;$('routemsg').replaceChildren();draw();scrollTo(0,0);document.querySelector('input[name=rpdir]').focus()}return}  /* the Add route page */
+  if(addRoute){addRoute=false;$('newroute').value='';document.querySelectorAll('input[name=rpdir]').forEach(x=>x.checked=false);draw();scrollTo(0,0)}
   if(h==='#trip'){if(!cur){const r=last();if(r)open(r)}return}
   if(cur){if(cur.draft){try{location.hash='trip'}catch{}msg('This ride is not saved yet. Press Save ride, or Discard.');return}msg();open(null)}
   const n=h==='#new';if(n!==newRide){newRide=n;draw();scrollTo(0,0);if(n)$('nname').focus()}});
@@ -727,7 +726,7 @@ $('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const out=$('
   const L=await longLink(t);btn.disabled=false;out.replaceChildren();if(!L)return;
   if(!L.raw){out.replaceChildren(...shortHelp(L.short,L.err));return}
   const p=parse(L.raw);if(!p){out.textContent='No stops found in that. Paste a Google Maps directions link.';return}
-  const rt=newRoute({source:L.short||L.raw,name:$('rpname').value.trim().slice(0,120),dir});p.stops.forEach(s=>s.rt=rt.id);
+  const rt=newRoute({source:L.short||L.raw,dir});p.stops.forEach(s=>s.rt=rt.id);
   change(()=>{cur.routes.push(rt);cur.stops.push(...p.stops);norm(cur)});
   tab=cur.routes.length>1?rt.id:'';say('Route '+cur.routes.length+' added. '+pointsNote(p));google_(cur);
   try{location.hash='trip'}catch{}};  /* back to the ride, on the new route's tab */
