@@ -128,7 +128,11 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #ask{border:0;border-radius:14px;padding:22px;width:min(420px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 12px 40px #0008}#ask::backdrop{background:#000a}
 #ask p{margin-bottom:18px;font-size:17px;overflow-wrap:anywhere}#ask .row{justify-content:flex-end}#askyes{background:#b3261e;border-color:#b3261e;color:#fff}.route-head .fields{margin-top:8px}.route-head .empty{margin-top:8px}
 /* Lock map position: the map stays at the top of the screen while the stops scroll under it */
-#mapbox{margin:8px 0 6px!important}#legend{margin-bottom:4px}#locklab{min-height:38px;font-size:15px;font-weight:600}
+#mapbox{margin:18px 0 6px!important;border-top:4px solid var(--sign);padding-top:14px}
+.sep{border:0;border-top:4px solid var(--sign);margin:20px 0 14px}
+.dir{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.dir select{width:auto;min-height:36px;padding:4px 8px;font-size:14px}
+#rpdir{border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap}#rpdir legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}#rpdir label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
+#rpdir input{width:22px;height:22px;min-height:22px;accent-color:var(--sign)}#legend{margin-bottom:4px}#locklab{min-height:38px;font-size:15px;font-weight:600}
 /* Weather section, styled like "Time and fuel"; hourly strip scrolls sideways */
 #wxbox{border-top:4px solid var(--sign);padding:14px 0 8px;margin-top:12px}#wxbox h2{font-size:20px;margin-bottom:6px}
 .hours{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}.hours:empty{display:none}
@@ -163,6 +167,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <div class="row" id="wxbar"><label>Weather for<input type="date" id="wxdate"></label><label class="t0">Leave at<input type="time" id="wxt0"></label><button type="button" id="wxgo">Show weather</button><span class="small" id="wxmsg" role="status"></span></div>
 <div id="wxstrip" class="hours" aria-label="Weather along the ride, hour by hour"></div></section>
 <p class="small mapnote" style="margin:6px 0 18px">The line joins your stops directly. It does not follow the roads. On a phone, use two fingers to move the map. Town names from OpenStreetMap. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
+<hr class="sep">
 <div class="row" id="tools"><button id="desc" class="go" hidden>Refresh Google photos</button><button id="undo" hidden title="Take back your last change to the stops">↶ Undo last change</button></div>
 <p class="small" id="note" role="status"></p>
 <ol id="stops"></ol>
@@ -185,7 +190,9 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 <main id="routepage" class="wrap" hidden style="padding-block:24px 60px">
 <h2 id="rptitle" style="font-size:26px;overflow-wrap:anywhere">Add a route</h2>
 <p style="margin:8px 0 16px;max-width:60ch">Paste a Google Maps route link. Short links work too. The route is added at the end of the ride.</p>
-<form id="addroute"><div class="fields" style="max-width:760px"><label class="wide">Route name<input id="rpname" maxlength="120" placeholder="Leave empty to name it from the first and last stop" autocomplete="off"></label>
+<form id="addroute"><div class="fields" style="max-width:760px">
+<fieldset id="rpdir" class="wide"><legend>This route is</legend><label><input type="radio" name="rpdir" value="go"> Departure ➡</label><label><input type="radio" name="rpdir" value="back"> Return ⬅</label></fieldset>
+<label class="wide">Route name<input id="rpname" maxlength="120" placeholder="Leave empty to name it from the first and last stop" autocomplete="off"></label>
 <label class="wide">Google Maps route link<input id="newroute" placeholder="Paste a Google Maps route link" autocomplete="off"></label></div>
 <div class="row" style="margin-top:14px"><button class="go">Add route</button><button type="button" id="cancelroute">Cancel</button></div></form>
 <div id="routemsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere" role="status"></div>
@@ -249,8 +256,11 @@ function knownName(s){if(s.title)return s.title;
 const label=s=>knownName(s)||(xy(s.name)?'Map point':short(s.name));
 const autoName=S=>S.length?label(S[0])+(S.length>1?' to '+label(S.at(-1)):''):'Empty route';
 const rname=(r,rt)=>rt.name||autoName(stopsOf(r,rt));
-const newRoute=(o={})=>({id:uid(),name:'',source:'',cont:true,date:'',t0:'',...o});
+const newRoute=(o={})=>({id:uid(),name:'',source:'',cont:true,date:'',t0:'',dir:'go',...o});
+/* Departure or return */
+const DIR={go:'Departure ➡',back:'Return ⬅'},arrow=rt=>rt.dir==='back'?'⬅':'➡';
 function norm(r){if(!Array.isArray(r.routes)||!r.routes.length)r.routes=[newRoute({id:'r0',source:r.source||''})];
+  r.routes.forEach(rt=>{if(rt.dir!=='back')rt.dir='go'});
   const at=new Map(r.routes.map((x,i)=>[x.id,i]));r.stops.forEach(s=>{if(!at.has(s.rt))s.rt=r.routes[0].id});
   r.stops=r.stops.map((s,i)=>[at.get(s.rt),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);return r}
 function setRoute(r,rt,S){const i=r.stops.findIndex(s=>s.rt===rt.id);r.stops=r.stops.filter(s=>s.rt!==rt.id);r.stops.splice(i<0?r.stops.length:i,0,...S);norm(r)}
@@ -324,7 +334,7 @@ const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}retur
 /* The address ends with #trips (list), #new (New ride page) or #trip (a ride), so the phone's Back button works */
 addEventListener('hashchange',()=>{if(!ready)return;const h=location.hash;
   if(h==='#route'){if(cur&&!addRoute){addRoute=true;$('routemsg').replaceChildren();draw();scrollTo(0,0);$('rpname').focus()}return}  /* the Add route page */
-  if(addRoute){addRoute=false;for(const k of ['rpname','newroute'])$(k).value='';draw();scrollTo(0,0)}
+  if(addRoute){addRoute=false;for(const k of ['rpname','newroute'])$(k).value='';document.querySelectorAll('input[name=rpdir]').forEach(x=>x.checked=false);draw();scrollTo(0,0)}
   if(h==='#trip'){if(!cur){const r=last();if(r)open(r)}return}
   if(cur){if(cur.draft){try{location.hash='trip'}catch{}msg('This ride is not saved yet. Press Save ride, or Discard.');return}msg();open(null)}
   const n=h==='#new';if(n!==newRide){newRide=n;draw();scrollTo(0,0);if(n)$('nname').focus()}});
@@ -376,7 +386,10 @@ function routeHead(rt,k,P){const S=stopsOf(cur,rt),R=cur.routes,idx=cur.stops.ma
     const i=cur.routes.findIndex(x=>x.id===rt.id);if(i<0)return;
     change(()=>{cur.stops=cur.stops.filter(s=>s.rt!==rt.id);cur.routes.splice(i,1)});say('Route removed. Press Undo to bring it back.')},{hidden:R.length<2});
   const head=el('li',{className:'route-head'},
-    el('div',{className:'row',style:'margin-top:0'},name,el('span',{className:'small',textContent:(R.length>1?'Route '+(k+1)+' · ':'')+S.length+(S.length===1?' stop':' stops')+(km?', about '+Math.round(km)+' km':'')})),
+    el('div',{className:'row',style:'margin-top:0'},name,
+      el('label',{className:'dir'},el('select',{'aria-label':'Departure or return',onchange:e=>change(()=>rt.dir=e.target.value)},
+        el('option',{value:'go',textContent:DIR.go,selected:rt.dir!=='back'}),el('option',{value:'back',textContent:DIR.back,selected:rt.dir==='back'}))),
+      el('span',{className:'small',textContent:(R.length>1?'Route '+(k+1)+' · ':'')+S.length+(S.length===1?' stop':' stops')+(km?', about '+Math.round(km)+' km':'')})),
     k?el('label',{className:'check'},el('input',{type:'checkbox',checked:!!rt.cont,onchange:e=>change(()=>rt.cont=e.target.checked)}),'Continues from the previous route (time and fuel carry on)'):null,
     k&&!rt.cont?el('div',{className:'fields'},
       el('label',{},'Date',el('input',{type:'date',value:rt.date||'',onchange:e=>{rt.date=e.target.value;save()}})),
@@ -398,11 +411,11 @@ function side(P=plan(cur)){
   const leg=(l,i,L)=>{const b=el('button',{type:'button',textContent:'Copy link',onclick:async()=>{try{await navigator.clipboard.writeText(l.u);b.textContent='Copied'}catch{const x=el('input',{value:l.u,readOnly:true});x.setAttribute('aria-label','New link');b.replaceWith(x);x.select()}setTimeout(()=>b.textContent='Copy link',1600)}});
     return el('div',{className:'leg'},el('p',{textContent:(L.length>1?'Part '+(i+1)+': ':'')+short(l.from)+' to '+short(l.to)}),el('div',{className:'row'},el('a',{className:'btn go',href:l.u,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}),b))};
   $('legs').replaceChildren(...cur.routes.flatMap((rt,k)=>{const L=links({...cur,stops:stopsOf(cur,rt),here:k===0&&cur.here});
-    const h=nr>1?el('h3',{className:'lgh',textContent:rname(cur,rt)}):null;if(h)h.style.setProperty('--rc',rcol(k));
+    const h=nr>1?el('h3',{className:'lgh',textContent:DIR[rt.dir]+' · '+rname(cur,rt)}):null;if(h)h.style.setProperty('--rc',rcol(k));
     return [h,...(L.length?L.map(leg):[el('p',{className:'small',textContent:'Add at least two stops to make a link.'})])]}));
   /* Route tabs: All routes, Route 1, Route 2... A tab shows only that route on the map and in the list. */
   const tb=(id,lab,k,title)=>{const b=el('button',{type:'button',role:'tab','aria-selected':String(tab===id),title,onclick:()=>{tab=id;draw()}},k==null?null:el('i'),lab);if(k!=null)b.style.setProperty('--rc',rcol(k));return b};
-  $('legend').replaceChildren(...(nr?[tb('','All routes',null,'Show the whole ride'),...cur.routes.map((rt,k)=>tb(rt.id,'Route '+(k+1),k,rname(cur,rt)))]:[]),
+  $('legend').replaceChildren(...(nr?[tb('','All routes',null,'Show the whole ride'),...cur.routes.map((rt,k)=>tb(rt.id,'Route '+(k+1)+' '+arrow(rt),k,DIR[rt.dir]+': '+rname(cur,rt)))]:[]),
     el('button',{type:'button',className:'go addr2',textContent:'+ Add route',onclick:()=>{try{location.hash='route'}catch{}}}));
   map()}
 let osm=null,pins=null,seen='';
@@ -633,17 +646,19 @@ $('load').onsubmit=async e=>{e.preventDefault();if(!ready)return;const t=$('link
   const p=parse(L.raw);if(!p){nm('No stops found in that. Paste a Google Maps directions link.');return}
   msg();const r=rideFrom(p,L.short||L.raw),nn=$('nname').value.trim();if(nn)r.name=nn;r.date=$('ndate').value;r.riders=$('nriders').value.trim().slice(0,300);
   for(const k of ['link','nname','ndate','nriders'])$(k).value='';open(r);say(pointsNote(p)||'Stops loaded.')};
-$('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const t=$('newroute').value;if(!t.trim())return;const out=$('routemsg');
+$('addroute').onsubmit=async e=>{e.preventDefault();if(!cur)return;const out=$('routemsg');
+  const dir=document.querySelector('input[name=rpdir]:checked')?.value;if(!dir){out.textContent='Please choose Departure or Return.';document.querySelector('input[name=rpdir]').focus();return}
+  const t=$('newroute').value;if(!t.trim()){out.textContent='Please paste a Google Maps route link.';$('newroute').focus();return}
   const btn=$('addroute').querySelector('button');btn.disabled=true;out.replaceChildren('Reading the link');
   const L=await longLink(t);btn.disabled=false;out.replaceChildren();if(!L)return;
   if(!L.raw){out.replaceChildren(...shortHelp(L.short,L.err));return}
   const p=parse(L.raw);if(!p){out.textContent='No stops found in that. Paste a Google Maps directions link.';return}
-  const rt=newRoute({source:L.short||L.raw,name:$('rpname').value.trim().slice(0,120)});p.stops.forEach(s=>s.rt=rt.id);
+  const rt=newRoute({source:L.short||L.raw,name:$('rpname').value.trim().slice(0,120),dir});p.stops.forEach(s=>s.rt=rt.id);
   change(()=>{cur.routes.push(rt);cur.stops.push(...p.stops);norm(cur)});
   tab=cur.routes.length>1?rt.id:'';say('Route '+cur.routes.length+' added. '+pointsNote(p));google_(cur);
   try{location.hash='trip'}catch{}};  /* back to the ride, on the new route's tab */
 $('sample').onclick=()=>{const S=[['Ome Station, Tokyo',35.7905,139.2583,'Stop'],['Lake Okutama, Tokyo',35.79,139.05,'View'],['Michi-no-Eki Tabayama, Yamanashi',35.789,138.922,'Food'],['Yanagisawa Pass, Yamanashi',35.743,138.83,'View'],['Koshu Station, Yamanashi',35.7043,138.7352,'Stop']];
-  const go=newRoute(),back=newRoute({cont:false,t0:'15:00'});
+  const go=newRoute(),back=newRoute({cont:false,t0:'15:00',dir:'back'});
   const r=blank({name:'Okutama to Koshu',sample:true,draft:true,routes:[go,back],stops:[...S.map(([n,lat,lng,kind],i)=>mk(n,{lat,lng,src:'approx',kind,stay:i&&i<4?20:0,rt:go.id})),
     ...[S[4],S[0]].map(([n,lat,lng,kind])=>mk(n,{lat,lng,src:'approx',kind,rt:back.id}))]});open(r)};
 /* Paste boxes open only when needed */
