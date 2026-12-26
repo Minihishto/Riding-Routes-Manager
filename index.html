@@ -54,11 +54,11 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 #trips td button{border:0;background:none;padding:8px 0;text-align:left;justify-content:flex-start;color:var(--link);text-decoration:underline;text-underline-offset:3px;font-weight:800}
 #trips .date{white-space:nowrap}@media(max-width:600px){#trips td,#trips th{padding-inline:5px}#trips table{font-size:14px}#trips .date{white-space:normal;width:78px}}
 #filt{margin-bottom:14px;align-items:flex-end}#filt label{flex:1 1 160px;font-size:14px;font-weight:600}#fcount{flex:1 0 100%}
-#load .fields{grid-template-columns:minmax(150px,200px) minmax(0,1fr)}@media(max-width:480px){#load .fields{grid-template-columns:minmax(0,1fr)}}
+#load .fields,#copyform .fields{grid-template-columns:minmax(150px,200px) minmax(0,1fr)}@media(max-width:480px){#load .fields,#copyform .fields{grid-template-columns:minmax(0,1fr)}}
 #empty{padding-block:28px 60px}#empty svg{display:block;width:100%;height:auto;border-radius:12px}
 #empty p{margin:18px 0 14px;max-width:60ch}
 </style>
-<div id="shelf" hidden><div class="wrap"><button id="back">← All rides</button><div class="row"><button id="keepit" class="go" hidden>Save ride</button><button id="del">Delete ride</button></div></div></div>
+<div id="shelf" hidden><div class="wrap"><button id="back">← All rides</button><div class="row"><button id="keepit" class="go" hidden>Save ride</button><button id="dup">Duplicate ride</button><button id="del">Delete ride</button></div></div></div>
 <div class="wrap small" id="sync" role="status"></div>
 <p id="wait" class="wrap" style="padding-block:28px">Opening your rides</p>
 <section id="signin" class="wrap" style="padding-block:28px" hidden><p style="margin-bottom:14px">Sign in to see your rides. Only your Google account can open them.</p><button class="go" id="gin">Sign in with Google</button><p id="ginmsg" style="margin-top:14px;max-width:70ch;overflow-wrap:anywhere"></p></section>
@@ -198,6 +198,13 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 </main>
 
 <dialog id="ask" aria-labelledby="askt"><form method="dialog"><p id="askt"></p><div class="row"><button value="no" id="askno">Cancel</button><button value="yes" id="askyes">OK</button></div></form></dialog>
+<main id="copypage" class="wrap" hidden style="padding-block:24px 60px">
+<h2 style="font-size:26px">Duplicate ride</h2>
+<p id="cptext" style="margin:8px 0 16px;max-width:60ch;overflow-wrap:anywhere"></p>
+<form id="copyform"><div class="fields" style="max-width:760px"><label class="wide">Ride name<input id="cpname" maxlength="200" autocomplete="off"></label>
+<label>Date<input type="date" id="cpdate"></label><label>Riders<input id="cpriders" maxlength="300" placeholder="Names, separated by commas" autocomplete="off"></label></div>
+<div class="row" style="margin-top:14px"><button class="go">Create copy</button><button type="button" id="cancelcopy">Cancel</button></div></form>
+</main>
 <main id="routepage" class="wrap" hidden style="padding-block:24px 60px">
 <h2 id="rptitle" style="font-size:26px;overflow-wrap:anywhere">Add a route</h2>
 <p style="margin:8px 0 16px;max-width:60ch">Paste a Google Maps route link. Short links work too. The route is added at the end of the ride.</p>
@@ -214,7 +221,7 @@ header .row{margin-top:16px}#gset{margin-top:12px}#gset summary{cursor:pointer;m
 const $=i=>document.getElementById(i),KINDS=['Stop','Fuel','Food','Coffee','View','Onsen','Shrine or temple','Hotel','Route point'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a.includes('-')?e.setAttribute(a,p[a]):e[a]=p[a];e.append(...k.filter(x=>x!=null));return e};
-let rides=[],cur=null,undo=[],openDetails=new Set(),openActs=new Set(),openNotes=new Set(),renaming='',newRide=false,addRoute=false,tab='';  /* tab: the route shown, '' = all */
+let rides=[],cur=null,undo=[],openDetails=new Set(),openActs=new Set(),openNotes=new Set(),renaming='',newRide=false,addRoute=false,copyRide=false,tab='';  /* tab: the route shown, '' = all */
 
 /* reading links */
 const dec=s=>{s=s.replace(/\+/g,' ');try{return decodeURIComponent(s)}catch{return s}};
@@ -352,12 +359,15 @@ const snap=()=>{undo.push(JSON.stringify({stops:cur.stops,routes:cur.routes}));i
 const change=f=>{snap();f();save();draw()};
 const say=t=>{$('note').textContent=t};
 function msg(...n){$('msg').replaceChildren(...n);$('msg').hidden=!n.length}
-function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;if(moved){tab='';wxPick='';wxRoute='';$('wxmsg').textContent='';contRes=null}undo=[];$('undo').hidden=true;say('');keep();sync(r?.draft?DRAFT:'');
+function open(r){const moved=!!r!==!!cur||r?.id!==cur?.id;cur=r;newRide=false;addRoute=false;copyRide=false;if(moved){tab='';wxPick='';wxRoute='';$('wxmsg').textContent='';contRes=null}undo=[];$('undo').hidden=true;say('');keep();sync(r?.draft?DRAFT:'');
   try{if(!!r!==(location.hash==='#trip'))location.hash=r?'trip':'trips'}catch{}
   draw();if(moved)scrollTo(0,0);google_(r)}
 const last=()=>{let w='';try{w=localStorage.getItem('ride-cur')||''}catch{}return rides.find(r=>r.id===w)||null};
 /* The address ends with #trips (list), #new (New ride page) or #trip (a ride), so the phone's Back button works */
 addEventListener('hashchange',()=>{if(!ready)return;const h=location.hash;
+  /* the Duplicate ride page */
+  if(h==='#copy'){if(cur&&!copyRide&&!cur.draft){copyRide=true;$('cpname').value=cur.name;$('cpdate').value='';$('cpriders').value='';draw();scrollTo(0,0);$('cpname').focus()}return}
+  if(copyRide){copyRide=false;draw();scrollTo(0,0)}
   if(h==='#route'){if(cur&&!addRoute){addRoute=true;$('routemsg').replaceChildren();draw();scrollTo(0,0);document.querySelector('input[name=rpdir]').focus()}return}  /* the Add route page */
   if(addRoute){addRoute=false;$('newroute').value='';document.querySelectorAll('input[name=rpdir]').forEach(x=>x.checked=false);draw();scrollTo(0,0)}
   if(h==='#trip'){if(!cur){const r=last();if(r)open(r)}return}
@@ -382,12 +392,13 @@ function table(){order();const ok=filters(),shown=rides.filter(ok);
 function draw(){
   cur?.stops.forEach(s=>hold(s,G.get(s.id)));
   /* pages: a ride, the New ride page, the rides list, or the welcome page when there are no rides */
-  $('shelf').hidden=$('ride').hidden=!cur||addRoute;$('routepage').hidden=!cur||!addRoute;$('newpage').hidden=!ready||!!cur||!newRide;
+  $('shelf').hidden=$('ride').hidden=!cur||addRoute||copyRide;$('routepage').hidden=!cur||!addRoute;$('copypage').hidden=!cur||!copyRide;
+  if(cur&&copyRide){$('cptext').textContent='Makes a new ride with the same routes and stops as "'+cur.name+'". The original is not changed.';return}$('newpage').hidden=!ready||!!cur||!newRide;
   if(cur&&addRoute){$('rptitle').textContent='Add a route to '+cur.name;return}
   $('trips').hidden=!!cur||!ready||newRide||!rides.length;$('empty').hidden=!!cur||!ready||newRide||!!rides.length;
   if(!cur){table();return}
   needArea(cur);
-  $('keepit').hidden=!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete ride';
+  $('keepit').hidden=!cur.draft;$('dup').hidden=!!cur.draft;if(!$('del').dataset.ok)$('del').textContent=cur.draft?'Discard':'Delete ride';
   if(document.activeElement!==$('name'))$('name').value=cur.name;
   for(const k of ['t0','kmh','tank','cap','date','riders'])if(document.activeElement!==$(k))$(k).value=cur[k]??'';
   $('orig').replaceChildren();
@@ -504,7 +515,7 @@ function contBox(rt){if(contRes?.rt!==rt.id)return null;const close=el('button',
 /* Lock map position. While locked, the stop card at the top of the list is outlined and its pin is enlarged on the map. */
 const pinOf=new Map();let onPin='';
 const locked=()=>$('lockmap').checked;
-function follow(){const on=locked()&&cur&&!addRoute,mb=$('mapwrap');document.documentElement.style.setProperty('--mapH',(on?mb.offsetHeight:0)+'px');
+function follow(){const on=locked()&&cur&&!addRoute&&!copyRide,mb=$('mapwrap');document.documentElement.style.setProperty('--mapH',(on?mb.offsetHeight:0)+'px');
   const top=on?mb.getBoundingClientRect().bottom:0,c=on?[...$('stops').querySelectorAll('.stop')].find(li=>li.getBoundingClientRect().bottom>top+40):null,id=c?.dataset.id||'';
   $('stops').querySelectorAll('.stop.on').forEach(x=>{if(x!==c)x.classList.remove('on')});c?.classList.add('on');
   if(id===onPin)return;const old=pinOf.get(onPin);if(old){old.getElement()?.classList.remove('on');old.setZIndexOffset(0)}
@@ -739,6 +750,13 @@ $('newride').onclick=$('newride2').onclick=()=>{msg();$('newmsg').replaceChildre
 $('cancelnew').onclick=()=>{for(const k of ['link','nname','ndate','nriders'])$(k).value='';$('newmsg').replaceChildren();try{location.hash='trips'}catch{}};
 /* tap outside an open More menu to close it */
 document.addEventListener('click',e=>{document.querySelectorAll('details.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
+/* Duplicate ride: a new ride with the same routes and stops (new ids), your name, date and riders */
+$('dup').onclick=()=>{if(cur&&!cur.draft)try{location.hash='copy'}catch{}};
+$('cancelcopy').onclick=()=>{try{location.hash='trip'}catch{}};
+$('copyform').onsubmit=e=>{e.preventDefault();if(!cur)return;const c=clean(cur),ids={};
+  c.id=uid();c.routes.forEach(rt=>{const n=uid();ids[rt.id]=n;rt.id=n});c.stops.forEach(s=>{s.id=uid();s.rt=ids[s.rt]||s.rt});
+  c.name=$('cpname').value.trim().slice(0,200)||cur.name;c.date=$('cpdate').value;c.riders=$('cpriders').value.trim().slice(0,300);delete c.updatedAt;delete c.sample;
+  const r=fix(c);rides.unshift(r);save(r);copyRide=false;open(r);msg('Copy created. You are now on the new ride.')};
 $('addr').onclick=()=>{try{location.hash='route'}catch{}};
 $('cancelroute').onclick=()=>{try{location.hash='trip'}catch{}};
 $('keepit').onclick=()=>{if(!cur?.draft)return;delete cur.draft;rides.unshift(cur);save(cur);msg();draw()};
@@ -764,7 +782,7 @@ const mapRO=new ResizeObserver(()=>map());mapRO.observe($('ride'));
 /* Called by the Firebase script after you sign in */
 self.rtmStart=async(store,u)=>{Store=store;
   try{const a=await Store.load();rides=a.rides.map(fix);rides.forEach(r=>base[r.id]=r.updatedAt);order();ready=true;$('wait').hidden=true;
-    showUse();open(/^#(trip|route)$/.test(location.hash)?last():null);if(location.hash==='#new'){newRide=true;draw()}Store.watch(list=>pull(list));
+    showUse();open(/^#(trip|route|copy)$/.test(location.hash)?last():null);if(location.hash==='#new'){newRide=true;draw()}Store.watch(list=>pull(list));
     rides.forEach(needArea)}  /* older trips get their towns in the background, for the filters */
   catch(e){Store=null;$('wait').hidden=true;$('signin').hidden=false;
     /* Any account other than the owner's: the database refuses it, so say so and sign it out */
